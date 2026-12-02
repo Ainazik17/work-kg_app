@@ -40,7 +40,35 @@ export interface User {
 	firstName: string
 	lastName?: string
 	language: string
+	/** Всего баллов: выводимые + подарочные */
 	balance: number
+	/** Выводимые (реферальные) баллы */
+	cashBalance?: number
+	/** Подарочные баллы — только внутри WORK KG */
+	giftBalance?: number
+}
+
+// --- БАЛЛЫ: два кошелька ---
+export type PointsWallet = 'CASH' | 'GIFT'
+export interface PointsTx {
+	id: number
+	amount: number
+	type: string
+	description?: string
+	wallet: PointsWallet
+	createdAt: string
+}
+export interface PointsBalance {
+	balance: number
+	cashBalance: number
+	giftBalance: number
+	/** Реферальные баллы на удержании (недавние) */
+	heldPoints: number
+	/** Можно вывести сейчас */
+	withdrawablePoints: number
+	holdDays: number
+	pointsPerSom: number
+	transactions: PointsTx[]
 }
 
 // --- ВАКАНСИЯ ---
@@ -114,20 +142,67 @@ export interface AccessStatus {
 	canSearchJobs: boolean
 }
 
-export interface SubscriptionStatus {
-	hasActiveSubscription: boolean
-	planType: 'THREE_DAYS' | 'ONE_WEEK' | 'ONE_MONTH' | null
-	startDate: string | null
-	endDate: string | null
-	daysLeft: number
-}
-
 // --- ПАРТНЕРКА И ВЫВОД ---
 export interface ReferralInfo {
 	referralCode?: string
 	referralLink: string
 	referralsCount: number
+	/** Устарело: за регистрацию друга больше не начисляется */
 	rewardPerReferral: number
+	/** Приглашённые, которые оплатили PRO */
+	payingReferralsCount?: number
+	/** Процент с каждой оплаты PRO другом */
+	rewardPercent?: number
+	/** Сколько месяцев с первой покупки друга начисляются проценты */
+	rewardMonths?: number
+	/** Всего заработано на приглашениях, баллы */
+	earnedPoints?: number
+	examples?: { planType: ProPlanType; planTitle: string; price: number; points: number }[]
+}
+
+// --- WORK KG PRO ---
+export type ProPlanType = 'ONE_MONTH' | 'THREE_MONTHS' | 'SIX_MONTHS' | 'THREE_DAYS' | 'ONE_WEEK'
+
+export interface ProPlan {
+	planType: ProPlanType
+	title: string
+	price: number
+	currency: string
+	days: number
+	bonusPoints: number
+	bonusSom: number
+	pricePerMonth: number
+	savingsPercent: number
+	badge: string | null
+}
+
+export interface SubscriptionStatus {
+	hasActiveSubscription: boolean
+	status: 'FREE' | 'PRO'
+	planType: ProPlanType | null
+	planTitle: string | null
+	source: 'PAYMENT' | 'POINTS' | 'ADMIN' | null
+	startDate: string | null
+	endDate: string | null
+	daysLeft: number
+	hoursLeft: number
+}
+
+export type ProPaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'EXPIRED' | 'CANCELED' | 'REFUNDED'
+
+export interface ProPayment {
+	paymentId: string
+	planType: ProPlanType
+	planTitle: string
+	amount: number
+	currency: string
+	status: ProPaymentStatus
+	createdAt: string
+	completedAt: string | null
+	bonusPoints: number | null
+	renewal: boolean | null
+	subscriptionEndDate: string | null
+	paymentUrl: string | null
 }
 
 export interface BankService {

@@ -90,7 +90,6 @@ import CreatePage from './src/pages/FormPage/CreatePage'
 import EditPage from './src/pages/FormPage/EditPage'
 
 import {
-	useCreatePaymentMutation,
 	useDeleteResumeMutation,
 	useDeleteVacancyMutation,
 	useUpdateResumeStatusMutation,
@@ -118,8 +117,8 @@ import {
 	useGetResumeStatsQuery,
 	useTrackContactClickMutation,
 	useTrackViewMutation,
-	useGetSubscriptionStatusQuery,
 	useGetReferralInfoQuery,
+	useGetSubscriptionStatusQuery,
 	useBoostVacancyMutation,
 	useBoostResumeMutation,
 	useGetGigsQuery,
@@ -135,9 +134,12 @@ import {
 	useGetTopGigCustomersQuery,
 	useGetSavedIdsQuery,
 	useGetDealsPendingQuery,
+	useGetPointsBalanceQuery,
 } from './src/store/store'
 import { GeoPromoCard } from './src/pages/GoPromoCard'
 import { UiKit } from './src/pages/UiKit'
+import { ProPage } from './src/pages/pro/ProPage'
+import { ProPaymentWatcher } from './src/pages/pro/ProPaymentWatcher'
 import GigFormPage from './src/pages/gigs/GigFormPage'
 import OfferFormPage from './src/pages/gigs/OfferFormPage'
 import GigPage from './src/pages/gigs/GigPage'
@@ -1477,6 +1479,7 @@ const ProfilePage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 
 	// --- RTK QUERY ДАННЫЕ ---
 	const { data: user } = useGetUserQuery(telegramId)
+	const { data: proStatus } = useGetSubscriptionStatusQuery(telegramId)
 	const { data: resumes = [], isLoading: resLoading } =
 		useGetUserResumesQuery(telegramId)
 	const { data: vacancies = [], isLoading: vacLoading } =
@@ -1756,7 +1759,7 @@ const ProfilePage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 						{
 							icon: <Wallet size={20} strokeWidth={1.8} />,
 							label: 'Вывод',
-							value: `${fmtNum(user?.balance || 0)} баллов`,
+							value: `${fmtNum(user?.cashBalance ?? user?.balance ?? 0)} баллов`,
 							onClick: () => navigate('/withdraw'),
 						},
 						{
@@ -1768,7 +1771,10 @@ const ProfilePage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 						{
 							icon: <Gem size={20} strokeWidth={1.8} />,
 							label: 'PRO',
-							value: 'Контакты без лимита',
+							value: proStatus?.hasActiveSubscription
+								? `до ${new Date(proStatus.endDate!).toLocaleDateString('ru-RU')} · ${proStatus.daysLeft} дн.`
+								: 'Контакты без лимита',
+							valueOk: !!proStatus?.hasActiveSubscription,
 							onClick: () => navigate('/subscription'),
 						},
 					]}
@@ -1883,7 +1889,7 @@ const ProfilePage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 					loading={isBoosting}
 					onClick={handleApplyBoost}
 				>
-					Поднять за 400 баллов
+					Поднять за 200 баллов
 				</Button>
 				<p className='wk-note'>
 					Баланс: {fmtNum(user?.balance || 0)} баллов
@@ -1990,6 +1996,8 @@ const WithdrawPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 
 	// RTK Query: Данные пользователя для баланса
 	const { data: user } = useGetUserQuery(telegramId)
+	// Вывести можно только реферальные баллы; подарочные тратятся внутри WORK KG
+	const { data: points } = useGetPointsBalanceQuery(telegramId)
 	const [withdrawPoints, { isLoading }] = useWithdrawPointsMutation()
 
 	const [amount, setAmount] = useState('')
@@ -2000,17 +2008,17 @@ const WithdrawPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 
 	const somAmount = useMemo(() => {
 		const val = parseFloat(amount) || 0
-		return (val * 0.05).toFixed(2) // 1 балл = 0.05 сома
+		return (val * 0.1).toFixed(2) // 100 баллов = 10 сом
 	}, [amount])
 
 	const handleWithdraw = async () => {
 		const val = Number(amount)
 		if (!val || val <= 0) return showToast('Введите сумму', 'error')
-		if (user && val > user.balance)
-			return showToast('Недостаточно средств', 'error')
+		if (points && val > points.withdrawablePoints)
+			return showToast('Недостаточно баллов для вывода', 'error')
 
 		try {
-			await withdrawPoints({
+			const res = await withdrawPoints({
 				tid: telegramId,
 				data: {
 					pointsAmount: val,
@@ -2019,16 +2027,19 @@ const WithdrawPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 				},
 			}).unwrap()
 			showToast(
-				'Запрос на вывод создан. Средства поступят в течение нескольких минут.',
+				typeof res?.status === 'string' && res.status.length > 10
+					? res.status
+					: 'Запрос на вывод создан. Средства поступят в течение нескольких минут.',
 			)
 			navigate('/profile')
-		} catch (e) {
-			showToast('Ошибка при выводе', 'error')
+		} catch (e: any) {
+			const msg = e?.data?.status || e?.data?.message
+			showToast(typeof msg === 'string' && msg.length > 3 ? msg : 'Ошибка при выводе', 'error')
 		}
 	}
 
-	const balance = user?.balance || 0
-	const overBalance = !!user && Number(amount) > balance
+	const balance = points?.withdrawablePoints ?? 0
+	const overBalance = !!points && Number(amount) > balance
 
 	return (
 		<div className='wk-screen wk-enter text-left'>
@@ -2042,12 +2053,22 @@ const WithdrawPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 					{fmtMoney(somAmount)} сом
 				</div>
 				<div className='wk-sub'>доступно {fmtNum(balance)} баллов</div>
+				{!!points?.heldPoints && (
+					<div className='wk-xs' style={{ marginTop: 4 }}>
+						ещё {fmtNum(points.heldPoints)} реферальных баллов станут доступны в течение {points.holdDays} дней
+					</div>
+				)}
+				{!!points?.giftBalance && (
+					<div className='wk-xs' style={{ marginTop: 4 }}>
+						подарочные {fmtNum(points.giftBalance)} баллов не выводятся — тратьте их внутри WORK KG
+					</div>
+				)}
 			</div>
 
 			<div style={{ marginTop: 26 }}>
 				<FormField
 					label='Баллов к выводу'
-					hint='Без комиссии · 100 баллов = 5 сом'
+					hint='Без комиссии · 100 баллов = 10 сом · минимум 1 000 баллов'
 					error={overBalance ? 'Недостаточно баллов' : undefined}
 				>
 					<div className='relative'>
@@ -2149,205 +2170,6 @@ const WithdrawPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 		</div>
 	)
 }
-// Интерфейс на основе данных из Swagger
-interface SubscriptionStatus {
-	hasActiveSubscription: boolean
-	planType: 'THREE_DAYS' | 'ONE_WEEK' | 'ONE_MONTH' | null
-	startDate: string | null
-	endDate: string | null
-	daysLeft: number
-}
-
-export const SubscriptionPage: React.FC<{ telegramId: number }> = ({
-	telegramId,
-}) => {
-	const navigate = useNavigate()
-	const { showToast } = useToast()
-
-	const { data: status, isLoading: pageLoading } =
-		useGetSubscriptionStatusQuery(telegramId)
-
-	const [createPayment, { isLoading: isMutationLoading, data }] =
-		useCreatePaymentMutation()
-
-	const plans = [
-		{
-			id: 'ONE_WEEK',
-			name: '1 Неделя',
-			price: '149 сом',
-			desc: 'Быстрый старт',
-			icon: '🔥',
-		},
-		{
-			id: 'ONE_MONTH',
-			name: '1 Месяц',
-			price: '290 сом',
-			desc: 'Популярный выбор',
-			icon: '💎',
-		},
-		{
-			id: 'THREE_MONTHS',
-			name: '3 Месяца',
-			price: '490 сом',
-			desc: 'Максимальная выгода',
-			icon: '🚀',
-		},
-	]
-
-	const buy = async (planId: string) => {
-		try {
-			const res = await createPayment({
-				tid: telegramId,
-				planType: planId,
-			}).unwrap()
-			if (res?.paymentUrl) {
-				if (window.Telegram?.WebApp) {
-					window.Telegram.WebApp.openLink(res.paymentUrl, {
-						try_instant_view: false,
-					})
-				} else {
-					window.location.href = res.paymentUrl
-				}
-			}
-		} catch (e) {
-			showToast('Ошибка при формировании оплаты', 'error')
-		}
-	}
-
-	if (pageLoading) return <Loader />
-
-	const active = !!status?.hasActiveSubscription
-
-	return (
-		<div className='wk-screen wk-enter text-left'>
-			<ScreenHeader
-				title='PRO'
-				subtitle='Пишите работодателям и сотрудникам без лимита'
-				onBack={() => navigate(-1)}
-			/>
-
-			{/* Статус */}
-			<div
-				className='wk-balance'
-				style={{
-					background: active
-						? 'linear-gradient(140deg, #052E22, #0E9F6E)'
-						: 'linear-gradient(140deg, #0F0F14, #3F3F46)',
-				}}
-			>
-				<div style={{ fontSize: 12.5, opacity: 0.7 }}>Статус</div>
-				<div
-					style={{ fontSize: 28, fontWeight: 800, letterSpacing: '-.03em', marginTop: 4 }}
-				>
-					{active ? 'PRO активен' : 'Базовый доступ'}
-				</div>
-				<div style={{ fontSize: 14, opacity: 0.8, marginTop: 6 }}>
-					{active
-						? `До ${status?.endDate ? new Date(status.endDate).toLocaleDateString('ru-RU') : '—'} · осталось ${status?.daysLeft} ${plural(status?.daysLeft || 0, ['день', 'дня', 'дней'])}`
-						: 'Бесплатно: 3 контакта в день'}
-				</div>
-			</div>
-
-			{!active && (
-				<div
-					style={{
-						marginTop: 14,
-						background: 'var(--brand-soft)',
-						color: 'var(--brand)',
-						fontSize: 12.5,
-						fontWeight: 600,
-						borderRadius: 12,
-						padding: '8px 12px',
-					}}
-				>
-					🔥 Эта тарификация действует только до 31 декабря
-				</div>
-			)}
-
-			<SectionHead title='Тарифы' />
-			<div className='wk-stack'>
-				{plans?.map((p) => {
-					const isActivePlan = active && status?.planType === p.id
-					const isThisPlanLoading =
-						isMutationLoading && data?.planType === p.id
-					return (
-						<SheetOption
-							key={p.id}
-							icon={p.icon}
-							iconBg={
-								p.id === 'ONE_MONTH' ? 'var(--brand-soft)' : 'var(--track)'
-							}
-							title={
-								<span className='flex items-center gap-2'>
-									{p.name}
-									{p.id === 'ONE_MONTH' && !isActivePlan && (
-										<StatusPill tone='brand'>Популярный</StatusPill>
-									)}
-									{isActivePlan && (
-										<StatusPill tone='ok'>Активно</StatusPill>
-									)}
-								</span>
-							}
-							subtitle={isActivePlan ? 'Ваш текущий тариф' : p.desc}
-							selected={isActivePlan}
-							disabled={isMutationLoading && !isThisPlanLoading}
-							onClick={() => !isActivePlan && buy(p.id)}
-							right={
-								isThisPlanLoading ? (
-									<span className='wk-spinner' />
-								) : (
-									<span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
-										{p.price}
-									</span>
-								)
-							}
-						/>
-					)
-				})}
-			</div>
-
-			<SectionHead title='Что даёт PRO' />
-			<Panel className='space-y-4'>
-				<BenefitItem
-					icon='🔓'
-					title='Контакты без лимита'
-					desc='Смотрите номера всех работодателей без ограничений'
-				/>
-				<BenefitItem
-					icon='⚡'
-					title='Без очереди'
-					desc='Мгновенная модерация ваших публикаций'
-				/>
-			</Panel>
-		</div>
-	)
-}
-
-const BenefitItem = ({
-	icon,
-	title,
-	desc,
-}: {
-	icon: string
-	title: string
-	desc: string
-}) => (
-	<div className='flex items-start' style={{ gap: 14 }}>
-		<span
-			className='flex items-center justify-center shrink-0'
-			style={{ width: 42, height: 42, borderRadius: 14, background: 'var(--soft)', fontSize: 20 }}
-		>
-			{icon}
-		</span>
-		<div>
-			<div style={{ fontWeight: 600 }}>{title}</div>
-			<div className='wk-xs' style={{ marginTop: 2 }}>
-				{desc}
-			</div>
-		</div>
-	</div>
-)
-
 export const BonusesPage: React.FC<{ telegramId: number }> = ({
 	telegramId,
 }) => {
@@ -2361,10 +2183,13 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 		refetch,
 	} = useGetReferralInfoQuery(telegramId)
 
-	// Логика конвертации (1 балл = 0.05 сома)
-	const totalEarned =
-		(info?.referralsCount || 0) * (info?.rewardPerReferral || 0)
-	const somEquivalent = (totalEarned * 0.05).toFixed(2)
+	// Два кошелька: выводимые (реферальные) и подарочные (только внутри WORK KG)
+	const { data: points } = useGetPointsBalanceQuery(telegramId)
+
+	// Заработано на приглашениях (10% с оплат PRO друзьями). Курс: 100 баллов = 10 сом
+	const totalEarned = info?.earnedPoints ?? 0
+	const somEquivalent = (totalEarned * 0.1).toFixed(2)
+	const rewardPercent = info?.rewardPercent ?? 10
 
 	const copyToClipboard = (text: string) => {
 		if (navigator.clipboard) {
@@ -2430,16 +2255,21 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 
 			<div className='wk-balance' style={{ marginTop: 22 }}>
 				<div style={{ fontSize: 12.5, opacity: 0.7 }}>
-					Заработано на приглашениях
+					Реферальные баллы · можно вывести
 				</div>
 				<div
 					style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-.03em', marginTop: 2 }}
 				>
-					{fmtNum(totalEarned)}
+					{fmtNum(points?.withdrawablePoints ?? 0)}
 				</div>
 				<div style={{ fontSize: 14, opacity: 0.8 }}>
-					баллов ≈ {fmtMoney(somEquivalent)} сом · 100 баллов = 5 сом
+					баллов ≈ {fmtMoney(((points?.withdrawablePoints ?? 0) * 0.1).toFixed(2))} сом · 100 баллов = 10 сом
 				</div>
+				{!!points?.heldPoints && (
+					<div style={{ fontSize: 12.5, opacity: 0.7, marginTop: 4 }}>
+						+{fmtNum(points.heldPoints)} на проверке — станут доступны в течение {points.holdDays} дней
+					</div>
+				)}
 				<Button
 					variant='white'
 					block
@@ -2450,11 +2280,25 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 				</Button>
 			</div>
 
+			<Panel style={{ marginTop: 14 }}>
+				<div className='flex items-center justify-between' style={{ gap: 12 }}>
+					<div>
+						<div className='wk-h3'>🎁 Подарочные баллы</div>
+						<div className='wk-xs' style={{ marginTop: 4 }}>
+							Бонус за PRO и задания. Тратятся внутри WORK KG — например, на поднятие объявлений. На карту не выводятся
+						</div>
+					</div>
+					<div style={{ fontWeight: 800, fontSize: 22, whiteSpace: 'nowrap' }}>
+						{fmtNum(points?.giftBalance ?? 0)}
+					</div>
+				</div>
+			</Panel>
+
 			<div style={{ marginTop: 14 }}>
 				<StatsBlock
 					items={[
 						{ value: fmtNum(info?.referralsCount || 0), label: 'приглашено' },
-						{ value: `+${fmtNum(info?.rewardPerReferral || 0)}`, label: 'за друга' },
+						{ value: fmtNum(info?.payingReferralsCount || 0), label: 'оплатили PRO' },
 						{ value: fmtMoney(somEquivalent), label: 'сом' },
 					]}
 				/>
@@ -2462,10 +2306,17 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 
 			<Panel style={{ marginTop: 14 }}>
 				<div className='wk-h3'>
-					Пригласите друга — +{fmtNum(info?.rewardPerReferral || 0)} баллов
+					Пригласите друга — {rewardPercent}% с каждой его оплаты PRO
 				</div>
 				<div className='wk-xs' style={{ marginTop: 4 }}>
-					Когда друг опубликует резюме или вакансию
+					Баллы приходят, когда друг оплатит или продлит WORK KG PRO, — в течение {info?.rewardMonths ?? 12} месяцев с его первой покупки
+					{info?.examples?.length
+						? ': ' +
+							info.examples
+								.map((e) => `${e.planTitle} — +${fmtNum(e.points)}`)
+								.join(', ')
+						: ''}
+					. Их можно вывести на карту или кошелёк{points?.holdDays ? ` через ${points.holdDays} дней после оплаты друга` : ''}.
 				</div>
 				<div
 					className='flex items-center'
@@ -2520,8 +2371,55 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 					))}
 				</>
 			)}
+
+			{!!points?.transactions?.length && (
+				<>
+					<SectionHead title='История баллов' />
+					<Panel className='space-y-4'>
+						{points.transactions.slice(0, 30).map((t) => (
+							<div key={t.id} className='flex items-start justify-between' style={{ gap: 12 }}>
+								<div className='min-w-0'>
+									<div style={{ fontWeight: 600 }}>{POINTS_TX_TITLE[t.type] ?? t.type}</div>
+									<div className='wk-xs' style={{ marginTop: 2 }}>
+										{formatDate(t.createdAt)} ·{' '}
+										{t.wallet === 'GIFT' ? 'подарочные' : 'реферальные'}
+									</div>
+								</div>
+								<div
+									style={{
+										fontWeight: 700,
+										whiteSpace: 'nowrap',
+										color: t.amount > 0 ? 'var(--ok, #0E9F6E)' : undefined,
+									}}
+								>
+									{t.amount > 0 ? '+' : '−'}
+									{fmtNum(Math.abs(t.amount))}
+								</div>
+							</div>
+						))}
+					</Panel>
+				</>
+			)}
 		</div>
 	)
+}
+
+/** Источник начисления / списания баллов для истории */
+const POINTS_TX_TITLE: Record<string, string> = {
+	PRO_BONUS: 'Бонус за покупку PRO',
+	REFERRAL_PRO: '10% с оплаты PRO другом',
+	REFERRAL: 'Регистрация по приглашению',
+	REGISTRATION: 'Бонус за регистрацию',
+	TASK: 'Задание',
+	DEAL: 'Подтверждённая работа',
+	ADMIN_GRANT: 'Начисление WORK KG',
+	BOOST: 'Поднятие объявления',
+	SUBSCRIPTION: 'Подписка за баллы',
+	SEARCH_ACCESS: 'Доступ к поиску',
+	WITHDRAWAL: 'Вывод на карту',
+	REFUND: 'Возврат баллов за вывод',
+	CLAWBACK: 'Списание при возврате платежа',
+	RATE_CHANGE: 'Переход на курс 100 баллов = 10 сом',
 }
 // --- CORE APP ---
 const AppContent: React.FC = () => {
@@ -2762,6 +2660,7 @@ const AppContent: React.FC = () => {
 				style={{ paddingTop: path === '/games' ? 'var(--sat)' : 0 }}
 				className='flex-1 w-full max-w-xl mx-auto'
 			>
+				<ProPaymentWatcher telegramId={telegramId} />
 				<Routes>
 					<Route
 						path='/'
@@ -2794,7 +2693,7 @@ const AppContent: React.FC = () => {
 					/>
 					<Route
 						path='/subscription'
-						element={<SubscriptionPage telegramId={telegramId} />}
+						element={<ProPage telegramId={telegramId} />}
 					/>
 					<Route
 						path='/detail/:id'

@@ -28,6 +28,10 @@ import {
 	Series,
 	SocialTaskList,
 	TaskCheckResult,
+	ProPlan,
+	PointsBalance,
+	ProPayment,
+	SubscriptionStatus,
 } from '@/types'
 
 const API_BASE_URL =
@@ -316,7 +320,7 @@ export const workKgApi = createApi({
 		checkAccess: builder.query<AccessStatus, number>({
 			query: (tid) => `/bot/access/${tid}/check`,
 		}),
-		getSubscriptionStatus: builder.query<any, number>({
+		getSubscriptionStatus: builder.query<SubscriptionStatus, number>({
 			query: (tid) => `/bot/subscriptions/${tid}/status`,
 			providesTags: ['Subscription'],
 		}),
@@ -329,6 +333,10 @@ export const workKgApi = createApi({
 				url: `/bot/tasks/${taskId}/check`,
 				params: { telegramId: tid },
 			}),
+		}),
+		getPointsBalance: builder.query<PointsBalance, number>({
+			query: (tid) => `/bot/points/${tid}/balance`,
+			providesTags: ['User'],
 		}),
 		withdrawPoints: builder.mutation<any, { tid: number; data: any }>({
 			query: ({ tid, data }) => ({
@@ -352,7 +360,10 @@ export const workKgApi = createApi({
 			}),
 			invalidatesTags: ['User'],
 		}),
-		createPayment: builder.mutation<any, { tid: number; planType: string }>(
+		createPayment: builder.mutation<
+			{ paymentId: string; paymentUrl: string; status: string },
+			{ tid: number; planType: string }
+		>(
 			{
 				query: ({ tid, planType }) => ({
 					url: `/bot/payments/create/${tid}`,
@@ -364,6 +375,29 @@ export const workKgApi = createApi({
 				}),
 			},
 		),
+		// --- WORK KG PRO ---
+		getProPlans: builder.query<ProPlan[], void>({
+			query: () => '/bot/pro/plans',
+		}),
+		getProPayments: builder.query<ProPayment[], number>({
+			query: (tid) => `/bot/pro/${tid}/payments`,
+			providesTags: ['Subscription'],
+		}),
+		// Повторная проверка статуса после возврата с оплаты — без кэша
+		getProPayment: builder.query<ProPayment, { tid: number; paymentId: string }>({
+			query: ({ tid, paymentId }) => `/bot/pro/${tid}/payments/${paymentId}`,
+			keepUnusedDataFor: 0,
+		}),
+		trackProEvent: builder.mutation<
+			void,
+			{ tid: number; event: 'PAGE_VIEW' | 'PLAN_SELECT'; planType?: string }
+		>({
+			query: ({ tid, event, planType }) => ({
+				url: `/bot/pro/${tid}/events`,
+				method: 'POST',
+				body: { event, planType },
+			}),
+		}),
 		boostVacancy: builder.mutation<void, { id: number; tid: number }>({
 			query: ({ id, tid }) => ({
 				url: `/bot/boost/vacancies/${id}/points`,
@@ -825,7 +859,12 @@ export const {
 	useGetReferralInfoQuery,
 	useCheckSocialTaskQuery,
 	useWithdrawPointsMutation,
+	useGetPointsBalanceQuery,
 	useCreatePaymentMutation,
+	useGetProPlansQuery,
+	useGetProPaymentsQuery,
+	useLazyGetProPaymentQuery,
+	useTrackProEventMutation,
 	useBoostVacancyMutation,
 	useBoostResumeMutation,
 	useGetBoostStatusQuery,
