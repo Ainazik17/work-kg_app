@@ -4,8 +4,9 @@ import React from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { MapPin, Share } from 'lucide-react'
 import { useToast } from '../../../App'
-import { useContactGigAuthorMutation, useDeleteGigMutation, useGetGigQuery, useUpdateGigStatusMutation } from '../../store/store'
+import { useContactGigAuthorMutation, useDeleteGigMutation, useGetGigQuery, useMarkContactedMutation, useUpdateGigStatusMutation } from '../../store/store'
 import { ContactButtons } from '../../ui/ContactButtons'
+import { ReportButton } from '../../ui/ReportButton'
 import {
 	IconButton,
 	Avatar,
@@ -30,6 +31,7 @@ const GigPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 	const [setStatus, { isLoading: toggling }] = useUpdateGigStatusMutation()
 	const [remove] = useDeleteGigMutation()
 	const [contactAuthor] = useContactGigAuthorMutation()
+	const [markContacted] = useMarkContactedMutation()
 
 	if (isLoading) return <Loader />
 	if (isError || !gig)
@@ -50,15 +52,18 @@ const GigPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 				title='Разовое задание'
 				onBack={() => navigate(-1)}
 				right={
-					<IconButton
-						label='Поделиться'
-						onClick={async () => {
-							const r = await shareListing(`gig_${gig.id}`, `⚡ ${gig.title} — подработка в Work KG`)
-							if (r === 'copied') showToast('Ссылка скопирована')
-						}}
-					>
-						<Share size={20} strokeWidth={1.8} />
-					</IconButton>
+					<div className='flex items-center gap-2'>
+						<IconButton
+							label='Поделиться'
+							onClick={async () => {
+								const r = await shareListing(`gig_${gig.id}`, `⚡ ${gig.title} — подработка в Work KG`)
+								if (r === 'copied') showToast('Ссылка скопирована')
+							}}
+						>
+							<Share size={20} strokeWidth={1.8} />
+						</IconButton>
+						{!gig.mine && <ReportButton telegramId={telegramId} targetType='GIG' targetId={gig.id} toast={showToast} />}
+					</div>
 				}
 			/>
 
@@ -69,6 +74,7 @@ const GigPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 				</span>
 				<div className='flex flex-wrap gap-2'>
 					{gig.urgent && <StatusPill tone='gig'>⚡ Срочно</StatusPill>}
+					{gig.categoryTitle && <StatusPill tone='brand'>{gig.categoryTitle}</StatusPill>}
 					{!gig.isActive && <StatusPill tone='muted'>Снято с публикации</StatusPill>}
 				</div>
 			</div>
@@ -95,6 +101,14 @@ const GigPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 				</div>
 			)}
 
+			{gig.description && (
+				<div className='wk-body' style={{ marginTop: 16, whiteSpace: 'pre-wrap' }}>
+					{gig.description}
+				</div>
+			)}
+
+			<PhotoRow photos={gig.photos} />
+
 			<div style={{ marginTop: 20 }}>
 				<FactTiles
 					items={[
@@ -104,6 +118,17 @@ const GigPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 					]}
 				/>
 			</div>
+
+			{gig.requirements && (
+				<>
+					<h3 className='wk-h3' style={{ marginTop: 24, marginBottom: 10 }}>
+						Требования
+					</h3>
+					<div className='wk-body' style={{ whiteSpace: 'pre-wrap' }}>
+						{gig.requirements}
+					</div>
+				</>
+			)}
 
 			<button
 				onClick={() => open2GIS(gig.address, gig.cityName)}
@@ -164,6 +189,7 @@ const GigPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 							whom='заказчику'
 							toast={showToast}
 							relay={async () => (await contactAuthor({ id: gig.id, tid: telegramId }).unwrap()).sent}
+							onContact={(channel) => markContacted({ kind: 'gigs', id: gig.id, tid: telegramId, channel })}
 						/>
 					)}
 					{locked && <p className='wk-note'>Контакты заказчика доступны с PRO</p>}
@@ -172,5 +198,17 @@ const GigPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 		</div>
 	)
 }
+
+/** Фото задания / работ: лента с прокруткой, нажатие открывает фото целиком */
+export const PhotoRow: React.FC<{ photos?: string[] }> = ({ photos }) =>
+	photos && photos.length ? (
+		<div className='flex' style={{ gap: 8, overflowX: 'auto', marginTop: 16, paddingBottom: 4 }}>
+			{photos.map((url) => (
+				<a key={url} href={url} target='_blank' rel='noreferrer' style={{ flexShrink: 0 }}>
+					<img src={url} alt='' style={{ width: 112, height: 112, objectFit: 'cover', borderRadius: 16, display: 'block' }} />
+				</a>
+			))}
+		</div>
+	) : null
 
 export default GigPage

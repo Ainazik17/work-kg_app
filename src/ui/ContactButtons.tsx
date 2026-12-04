@@ -14,9 +14,18 @@ type Props = {
 	/** «заказчику» / «исполнителю» */
 	whom: string
 	toast: (text: string, type?: 'success' | 'error' | 'info') => void
+	/** Нажали WhatsApp / Telegram — отметить отклик (ошибки не мешают открыть чат) */
+	onContact?: (channel: 'WHATSAPP' | 'TELEGRAM') => void
 }
 
-export const ContactButtons: React.FC<Props> = ({ phone, telegramUsername, waText, relay, whom, toast }) => {
+export const ContactButtons: React.FC<Props> = ({ phone, telegramUsername, waText, relay, whom, toast, onContact }) => {
+	const mark = (channel: 'WHATSAPP' | 'TELEGRAM') => {
+		try {
+			onContact?.(channel)
+		} catch {
+			/* отметка не важнее чата */
+		}
+	}
 	const [sending, setSending] = useState(false)
 	const hasWa = (phone || '').replace(/\D/g, '').length >= 9
 	const hasTg = !!(telegramUsername || '').trim()
@@ -41,12 +50,12 @@ export const ContactButtons: React.FC<Props> = ({ phone, telegramUsername, waTex
 	return (
 		<div className={hasWa ? 'grid grid-cols-2' : ''} style={{ gap: 10 }}>
 			{hasWa && (
-				<Button variant='wa' onClick={() => openWhatsApp(phone, waText)}>
+				<Button variant='wa' onClick={() => (mark('WHATSAPP'), openWhatsApp(phone, waText))}>
 					WhatsApp
 				</Button>
 			)}
 			{hasTg ? (
-				<Button variant='tg' block={!hasWa} onClick={() => openTelegram(telegramUsername)}>
+				<Button variant='tg' block={!hasWa} onClick={() => (mark('TELEGRAM'), openTelegram(telegramUsername))}>
 					Telegram
 				</Button>
 			) : (

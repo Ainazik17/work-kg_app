@@ -105,7 +105,10 @@ export const ProPaymentWatcher: React.FC<{ telegramId: number }> = ({ telegramId
 					<div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '-.03em', marginTop: 2 }}>
 						+{fmtNum(done.bonusPoints)} баллов
 					</div>
-					<div style={{ fontSize: 14, opacity: 0.8 }}>Ваш баланс бонусов обновлён</div>
+					<div style={{ fontSize: 14, opacity: 0.8 }}>
+					Баланс обновлён. Баллы — в Профиле, раздел «Мои баллы»: ими можно поднять анкету в ТОП (100 баллов = 24
+					часа)
+				</div>
 				</div>
 			)}
 			<Button
@@ -114,10 +117,10 @@ export const ProPaymentWatcher: React.FC<{ telegramId: number }> = ({ telegramId
 				style={{ marginTop: 18 }}
 				onClick={() => {
 					setDone(null)
-					navigate('/subscription')
+					navigate(done?.bonusPoints ? '/bonuses' : '/subscription')
 				}}
 			>
-				Отлично
+				{done?.bonusPoints ? 'Мои баллы' : 'Отлично'}
 			</Button>
 		</Sheet>
 	)

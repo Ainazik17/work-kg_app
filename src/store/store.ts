@@ -30,6 +30,10 @@ import {
 	TaskCheckResult,
 	ProPlan,
 	PointsBalance,
+	SupportInfo,
+	SupportTicket,
+	SupportTicketSummary,
+	SupportCategory,
 	ProPayment,
 	SubscriptionStatus,
 } from '@/types'
@@ -64,6 +68,7 @@ export const workKgApi = createApi({
 		'Notify',
 		'Deal',
 		'Series',
+		'Support',
 	],
 	endpoints: (builder) => ({
 		// --- ПОЛЬЗОВАТЕЛЬ ---
@@ -333,6 +338,55 @@ export const workKgApi = createApi({
 				url: `/bot/tasks/${taskId}/check`,
 				params: { telegramId: tid },
 			}),
+		}),
+		// --- ТЕХПОДДЕРЖКА ---
+		getSupportInfo: builder.query<SupportInfo, number>({
+			query: (tid) => `/bot/support/${tid}/info`,
+			providesTags: ['Support'],
+		}),
+		getSupportTickets: builder.query<SupportTicketSummary[], number>({
+			query: (tid) => `/bot/support/${tid}/tickets`,
+			providesTags: ['Support'],
+		}),
+		getSupportTicket: builder.query<SupportTicket, { tid: number; id: number }>({
+			query: ({ tid, id }) => `/bot/support/${tid}/tickets/${id}`,
+			providesTags: ['Support'],
+		}),
+		uploadSupportFile: builder.mutation<
+			{ key: string; url: string; kind: 'IMAGE' | 'VIDEO' },
+			{ tid: number; file: File }
+		>({
+			query: ({ tid, file }) => {
+				const body = new FormData()
+				body.append('file', file, file.name)
+				return { url: `/bot/support/${tid}/attachments`, method: 'POST', body }
+			},
+		}),
+		createSupportTicket: builder.mutation<
+			SupportTicket,
+			{ tid: number; category: SupportCategory; description: string; attachmentKeys: string[] }
+		>({
+			query: ({ tid, ...body }) => ({ url: `/bot/support/${tid}/tickets`, method: 'POST', body }),
+			invalidatesTags: ['Support'],
+		}),
+		replySupportTicket: builder.mutation<
+			SupportTicket,
+			{ tid: number; id: number; text: string; attachmentKeys: string[] }
+		>({
+			query: ({ tid, id, ...body }) => ({ url: `/bot/support/${tid}/tickets/${id}/messages`, method: 'POST', body }),
+			invalidatesTags: ['Support'],
+		}),
+		reopenSupportTicket: builder.mutation<SupportTicket, { tid: number; id: number; text?: string }>({
+			query: ({ tid, id, text }) => ({
+				url: `/bot/support/${tid}/tickets/${id}/reopen`,
+				method: 'POST',
+				body: { text: text || '', attachmentKeys: [] },
+			}),
+			invalidatesTags: ['Support'],
+		}),
+		rateSupportTicket: builder.mutation<SupportTicket, { tid: number; id: number; rating: number; comment?: string }>({
+			query: ({ tid, id, ...body }) => ({ url: `/bot/support/${tid}/tickets/${id}/rate`, method: 'POST', body }),
+			invalidatesTags: ['Support'],
 		}),
 		getPointsBalance: builder.query<PointsBalance, number>({
 			query: (tid) => `/bot/points/${tid}/balance`,
@@ -795,6 +849,17 @@ export const workKgApi = createApi({
 		contactOfferAuthor: builder.mutation<{ sent: boolean }, { id: number; tid: number }>({
 			query: ({ id, tid }) => ({ url: `/bot/offers/${id}/contact`, method: 'POST', params: { telegramId: tid } }),
 		}),
+		// «Пожаловаться» — уходит в раздел «Модерация» админки
+		sendComplaint: builder.mutation<
+			{ accepted: boolean; message: string },
+			{ tid: number; targetType: ComplaintTarget; targetId: number; reason: ComplaintReason; text?: string }
+		>({
+			query: ({ tid, ...body }) => ({ url: `/bot/complaints`, method: 'POST', params: { telegramId: tid }, body }),
+		}),
+		// Отклик / заявка: нажали WhatsApp или Telegram в карточке — видно заказчику и оператору
+		markContacted: builder.mutation<void, { kind: 'gigs' | 'offers'; id: number; tid: number; channel: 'PHONE' | 'WHATSAPP' | 'TELEGRAM' }>({
+			query: ({ kind, id, tid, channel }) => ({ url: `/bot/${kind}/${id}/contacted`, method: 'POST', params: { telegramId: tid, channel } }),
+		}),
 		// Задания «Подпишитесь на канал» на экране «Бонусы»
 		getSocialTasks: builder.query<SocialTaskList, number>({
 			query: (tid) => `/bot/tasks/${tid}`,
@@ -831,6 +896,8 @@ export const {
 	useSyncUserMutation,
 	useContactGigAuthorMutation,
 	useContactOfferAuthorMutation,
+	useMarkContactedMutation,
+	useSendComplaintMutation,
 	useGetSocialTasksQuery,
 	useCheckTaskMutation,
 	useGetSeriesListQuery,
@@ -860,6 +927,14 @@ export const {
 	useCheckSocialTaskQuery,
 	useWithdrawPointsMutation,
 	useGetPointsBalanceQuery,
+	useGetSupportInfoQuery,
+	useGetSupportTicketsQuery,
+	useGetSupportTicketQuery,
+	useUploadSupportFileMutation,
+	useCreateSupportTicketMutation,
+	useReplySupportTicketMutation,
+	useReopenSupportTicketMutation,
+	useRateSupportTicketMutation,
 	useCreatePaymentMutation,
 	useGetProPlansQuery,
 	useGetProPaymentsQuery,
@@ -924,3 +999,6 @@ export const store = configureStore({
 	reducer: { [workKgApi.reducerPath]: workKgApi.reducer },
 	middleware: (getDefault) => getDefault().concat(workKgApi.middleware),
 })
+
+export type ComplaintTarget = 'VACANCY' | 'RESUME' | 'GIG' | 'SERVICE' | 'COMPANY' | 'USER'
+export type ComplaintReason = 'FRAUD' | 'PREPAYMENT' | 'FAKE' | 'SPAM' | 'OFFENSIVE' | 'OTHER'

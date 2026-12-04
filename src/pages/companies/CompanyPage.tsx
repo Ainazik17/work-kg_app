@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Camera, Plus, Share, ShieldCheck, X } from 'lucide-react'
 import { listingCardProps, useToast } from '../../../App'
+import { ReportButton } from '../../ui/ReportButton'
 import {
 	useDeleteCompanyPhotoMutation,
 	useFollowCompanyMutation,
@@ -373,6 +374,7 @@ const CoverBlock: React.FC<{
 					<IconButton glass label='Поделиться' onClick={onShare}>
 						<Share size={20} strokeWidth={1.8} />
 					</IconButton>
+					{!c.mine && <ReportButton glass telegramId={telegramId} targetType='COMPANY' targetId={c.id} toast={showToast} />}
 				</div>
 			</Cover>
 			{isLoading && (

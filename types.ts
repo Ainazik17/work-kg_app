@@ -48,6 +48,61 @@ export interface User {
 	giftBalance?: number
 }
 
+// --- ТЕХПОДДЕРЖКА ---
+export type SupportCategory =
+	| 'REGISTRATION'
+	| 'VACANCY'
+	| 'JOB_SEARCH'
+	| 'PAYMENT'
+	| 'BONUS'
+	| 'WITHDRAWAL'
+	| 'ACCOUNT'
+	| 'OTHER'
+export type SupportStatus = 'NEW' | 'IN_PROGRESS' | 'WAITING_USER' | 'RESOLVED' | 'REJECTED'
+export interface SupportInfo {
+	categories: { code: SupportCategory; title: string; emoji: string }[]
+	/** Запасной контакт в Telegram: ник или номер (+996…) */
+	telegramUsername?: string | null
+	responseTime: string
+	unread: number
+}
+export interface SupportAttachment {
+	id: number
+	kind: 'IMAGE' | 'VIDEO'
+	url?: string | null
+	contentType?: string
+}
+export interface SupportMessage {
+	id: number
+	author: 'USER' | 'OPERATOR' | 'SYSTEM'
+	authorName: string
+	text?: string | null
+	createdAt: string
+	attachments: SupportAttachment[]
+}
+export interface SupportTicketSummary {
+	id: number
+	category: SupportCategory
+	categoryTitle: string
+	status: SupportStatus
+	preview: string
+	createdAt: string
+	updatedAt: string
+	unread: boolean
+}
+export interface SupportTicket {
+	id: number
+	category: SupportCategory
+	categoryTitle: string
+	status: SupportStatus
+	createdAt: string
+	updatedAt: string
+	rating?: number | null
+	canReopen: boolean
+	canRate: boolean
+	messages: SupportMessage[]
+}
+
 // --- БАЛЛЫ: два кошелька ---
 export type PointsWallet = 'CASH' | 'GIFT'
 export interface PointsTx {
@@ -247,6 +302,13 @@ export interface Gig {
 	isActive: boolean
 	mine: boolean
 	createdAt: string
+	// заполняет оператор в админке; у заданий из приложения — пусто
+	categoryTitle?: string | null
+	description?: string | null
+	district?: string | null
+	requirements?: string | null
+	photos?: string[]
+	status?: string
 }
 export interface CreateGigData {
 	title: string
@@ -269,7 +331,7 @@ export type OfferPriceUnit = 'HOUR' | 'VISIT' | 'SHIFT'
 export interface WorkerOffer {
 	id: number
 	skills: string[]
-	price: number
+	price: number | null // null — «Договорная»
 	priceUnit: OfferPriceUnit
 	days: string[]
 	district?: string
@@ -285,6 +347,15 @@ export interface WorkerOffer {
 	isActive: boolean
 	mine: boolean
 	createdAt: string
+	// заполняет оператор в админке; у карточек из приложения — пусто
+	title?: string | null
+	categoryTitle?: string | null
+	experience?: string | null
+	scheduleNote?: string | null
+	photos?: string[]
+	rating?: number | null
+	reviewsCount?: number | null
+	status?: string
 }
 export interface UpsertOfferData {
 	skills: string[]

@@ -690,10 +690,12 @@ export const gigTime = (timeText?: string) =>
 	(timeText || '').match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/)?.[0]?.replace('.', ':') || '—'
 
 export const payText = (
-	amount: number,
+	amount: number | null | undefined,
 	unit?: 'TOTAL' | 'HOUR' | 'SHIFT' | 'VISIT',
 ) =>
-	`${fmtNum(amount)} сом${unit === 'HOUR' ? ' / час' : unit === 'SHIFT' ? ' / смена' : unit === 'VISIT' ? ' / выезд' : ''}`
+	amount == null
+		? 'Договорная'
+		: `${fmtNum(amount)} сом${unit === 'HOUR' ? ' / час' : unit === 'SHIFT' ? ' / смена' : unit === 'VISIT' ? ' / выезд' : ''}`
 
 export const distanceText = (km?: number | null) =>
 	km == null ? null : `${String(Number(km).toFixed(1)).replace('.', ',')} км`

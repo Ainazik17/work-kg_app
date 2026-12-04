@@ -43,7 +43,7 @@ const OfferFormPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 		if (f.skills.length === 0 && !f.price) {
 			setF({
 				skills: existing.skills,
-				price: String(existing.price),
+				price: existing.price == null ? '' : String(existing.price),
 				priceUnit: existing.priceUnit,
 				days: existing.days,
 				district: existing.district || '',

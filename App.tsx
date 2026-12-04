@@ -1,3 +1,4 @@
+import { ReportButton } from './src/ui/ReportButton'
 import React, {
 	useState,
 	useEffect,
@@ -23,6 +24,7 @@ import {
 	Heart,
 	Share,
 	BellRing,
+	LifeBuoy,
 	Plus,
 	Star,
 	ChevronRight,
@@ -135,10 +137,12 @@ import {
 	useGetSavedIdsQuery,
 	useGetDealsPendingQuery,
 	useGetPointsBalanceQuery,
+	useGetSupportInfoQuery,
 } from './src/store/store'
 import { GeoPromoCard } from './src/pages/GoPromoCard'
 import { UiKit } from './src/pages/UiKit'
 import { ProPage } from './src/pages/pro/ProPage'
+import { SupportPage, SupportNewPage, SupportTicketPage } from './src/pages/support/SupportPages'
 import { ProPaymentWatcher } from './src/pages/pro/ProPaymentWatcher'
 import GigFormPage from './src/pages/gigs/GigFormPage'
 import OfferFormPage from './src/pages/gigs/OfferFormPage'
@@ -1438,8 +1442,11 @@ const DetailPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 							>
 								<Share size={20} strokeWidth={1.8} />
 							</IconButton>
+							{!isMine && <ReportButton glass telegramId={telegramId} targetType='VACANCY' targetId={Number(item.id)} toast={showToast} />}
 						</>
-					) : undefined
+					) : (
+						<ReportButton glass telegramId={telegramId} targetType='RESUME' targetId={Number(item.id)} toast={showToast} />
+					)
 				}
 				primary={
 					!isJob ? undefined : isMine ? (
@@ -1480,6 +1487,7 @@ const ProfilePage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 	// --- RTK QUERY ДАННЫЕ ---
 	const { data: user } = useGetUserQuery(telegramId)
 	const { data: proStatus } = useGetSubscriptionStatusQuery(telegramId)
+	const { data: supportInfo } = useGetSupportInfoQuery(telegramId)
 	const { data: resumes = [], isLoading: resLoading } =
 		useGetUserResumesQuery(telegramId)
 	const { data: vacancies = [], isLoading: vacLoading } =
@@ -1752,8 +1760,8 @@ const ProfilePage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 						},
 						{
 							icon: <Gift size={20} strokeWidth={1.8} />,
-							label: 'Бонусы',
-							value: 'Пригласить друга',
+							label: 'Мои баллы',
+							value: `${fmtNum(user?.balance || 0)} баллов`,
 							onClick: () => navigate('/bonuses'),
 						},
 						{
@@ -1761,6 +1769,13 @@ const ProfilePage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 							label: 'Вывод',
 							value: `${fmtNum(user?.cashBalance ?? user?.balance ?? 0)} баллов`,
 							onClick: () => navigate('/withdraw'),
+						},
+						{
+							icon: <LifeBuoy size={20} strokeWidth={1.8} />,
+							label: '🛠 Техническая поддержка',
+							value: supportInfo?.unread ? `Новые ответы: ${supportInfo.unread}` : 'Помощь',
+							valueOk: !!supportInfo?.unread,
+							onClick: () => navigate('/support'),
 						},
 						{
 							icon: <BellRing size={20} strokeWidth={1.8} />,
@@ -1889,10 +1904,13 @@ const ProfilePage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 					loading={isBoosting}
 					onClick={handleApplyBoost}
 				>
-					Поднять за 200 баллов
+					Поднять за 100 баллов
 				</Button>
 				<p className='wk-note'>
-					Баланс: {fmtNum(user?.balance || 0)} баллов
+					Баланс: {fmtNum(user?.balance || 0)} баллов · сначала списываются подарочные.{' '}
+					<span style={{ textDecoration: 'underline', cursor: 'pointer' }} onClick={() => navigate('/bonuses')}>
+						Где взять баллы
+					</span>
 				</p>
 			</Sheet>
 		</div>
@@ -2248,10 +2266,28 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 
 	return (
 		<div className='wk-screen wk-enter text-left'>
-			<h1 className='wk-h1'>Бонусы</h1>
+			<h1 className='wk-h1'>Мои баллы</h1>
 			<p className='wk-sub' style={{ marginTop: 8 }}>
-				Приглашайте друзей и выводите баллы на карту или кошелёк
+				Всего {fmtNum(points?.balance ?? 0)} баллов · 100 баллов = 10 сом
 			</p>
+
+			<Panel style={{ marginTop: 16 }}>
+				<div className='wk-h3'>Как работают баллы</div>
+				<div className='space-y-3' style={{ marginTop: 10 }}>
+					<div className='wk-xs'>
+						🎁 <b>Подарочные</b> — даём за покупку PRO (+500, +1 500 или +3 000), регистрацию и задания. Тратьте их на
+						поднятие анкеты или вакансии в ТОП: 100 баллов = 24 часа.
+					</div>
+					<div className='wk-xs'>
+						💸 <b>Реферальные</b> — 10% с каждой оплаты PRO приглашённым другом. Их можно вывести на карту или кошелёк.
+					</div>
+				</div>
+				{!!points?.giftBalance && (
+					<Button variant='red' block style={{ marginTop: 14 }} onClick={() => navigate('/profile')}>
+						Поднять анкету за 100 баллов
+					</Button>
+				)}
+			</Panel>
 
 			<div className='wk-balance' style={{ marginTop: 22 }}>
 				<div style={{ fontSize: 12.5, opacity: 0.7 }}>
@@ -2749,6 +2785,9 @@ const AppContent: React.FC = () => {
 					<Route path='/deals' element={<DealsPage telegramId={telegramId} />} />
 					<Route path='/deal/:id/review' element={<ReviewPage telegramId={telegramId} />} />
 					<Route path='/notifications' element={<NotifySettingsPage telegramId={telegramId} />} />
+					<Route path='/support' element={<SupportPage telegramId={telegramId} />} />
+					<Route path='/support/new/:category' element={<SupportNewPage telegramId={telegramId} />} />
+					<Route path='/support/:id' element={<SupportTicketPage telegramId={telegramId} />} />
 					<Route
 						path='/following'
 						element={<FollowingPage telegramId={telegramId} />}
