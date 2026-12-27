@@ -13,6 +13,7 @@ import {
 	Gig,
 	CreateGigData,
 	WorkerOffer,
+	ListingCategories,
 	UpsertOfferData,
 	Company,
 	CompanyReview,
@@ -92,18 +93,23 @@ export const workKgApi = createApi({
 		}),
 		getSpheres: builder.query<Sphere[], number>({
 			query: (id) => `/categories/sphere/${id}`,
-			keepUnusedDataFor: 3600,
+			keepUnusedDataFor: 60 /* правки из админки видны без перезапуска */,
 		}),
 		getCategories: builder.query<Category[], { tid: number; sid: number }>({
 			query: ({ tid, sid }) => `/categories/${tid}/${sid}`,
-			keepUnusedDataFor: 3600,
+			keepUnusedDataFor: 60 /* правки из админки видны без перезапуска */,
 		}),
 		getSubcategories: builder.query<
 			Subcategory[],
 			{ tid: number; cid: number }
 		>({
 			query: ({ tid, cid }) => `/subcategories/category/${tid}/${cid}`,
-			keepUnusedDataFor: 3600,
+			keepUnusedDataFor: 60 /* правки из админки видны без перезапуска */,
+		}),
+
+		getListingCategories: builder.query<ListingCategories, void>({
+			query: () => '/categories/listing',
+			keepUnusedDataFor: 60,
 		}),
 
 		// --- ЗАГРУЗКА МЕДИА (BATCH ТОЛЬКО ДЛЯ ВАКАНСИЙ) ---
@@ -478,12 +484,13 @@ export const workKgApi = createApi({
 		// --- ПОДРАБОТКА: разовые задания ---
 		getGigs: builder.query<
 			Gig[],
-			{ tid: number; cityId?: number; lat?: number | null; lon?: number | null }
+			{ tid: number; cityId?: number; lat?: number | null; lon?: number | null; days?: number }
 		>({
-			query: ({ tid, cityId, lat, lon }) => ({
+			query: ({ tid, cityId, lat, lon, days }) => ({
 				url: '/bot/gigs',
 				params: {
 					telegramId: tid,
+					...(days ? { days } : {}),
 					...(cityId ? { cityId } : {}),
 					...(lat != null && lon != null ? { lat, lon } : {}),
 				},
@@ -904,6 +911,7 @@ export const {
 	useGetSeriesQuery,
 	useGetCitiesQuery,
 	useGetSpheresQuery,
+	useGetListingCategoriesQuery,
 	useGetCategoriesQuery,
 	useGetSubcategoriesQuery,
 	useSearchVacanciesQuery,

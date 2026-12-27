@@ -2,7 +2,7 @@
 import React, { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '../../../App'
-import { useGetMyOfferQuery, useGetUserProfileQuery, useUpsertOfferMutation } from '../../store/store'
+import { useGetListingCategoriesQuery, useGetMyOfferQuery, useGetUserProfileQuery, useUpsertOfferMutation } from '../../store/store'
 import { formatPhoneKG } from '../../../constants'
 import type { OfferPriceUnit } from '../../../types'
 import { FormField, inputCls } from '../FormPage'
@@ -14,6 +14,7 @@ const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 const MAX_SKILLS = 8
 
 const initial = {
+	category: '',
 	skills: [] as string[],
 	price: '',
 	priceUnit: 'HOUR' as OfferPriceUnit,
@@ -33,6 +34,7 @@ const OfferFormPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 	const hydrated = useRef(false)
 	const set = <K extends keyof typeof initial>(k: K, v: (typeof initial)[K]) =>
 		setF((p) => ({ ...p, [k]: v }))
+	const { data: cats } = useGetListingCategoriesQuery()
 	const { data: profile } = useGetUserProfileQuery(telegramId)
 	usePrefillPhone(profile?.phone, f.phone, (p) => set('phone', p))
 
@@ -42,6 +44,7 @@ const OfferFormPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 		hydrated.current = true
 		if (f.skills.length === 0 && !f.price) {
 			setF({
+				category: existing.category || '',
 				skills: existing.skills,
 				price: existing.price == null ? '' : String(existing.price),
 				priceUnit: existing.priceUnit,
@@ -55,6 +58,11 @@ const OfferFormPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 	}, [existing])
 
 	const { shown, attempt } = useSubmitCheck({
+		// у своей карточки может стоять категория, которую администратор уже скрыл, — её можно оставить
+		category:
+			cats?.service.length && f.category !== existing?.category && !cats.service.some((c) => c.code === f.category)
+				? 'Выберите вид услуг'
+				: undefined,
 		skills: f.skills.length === 0 ? 'Выберите, что умеете' : undefined,
 		price: !(Number(f.price) > 0) ? 'Укажите цену' : undefined,
 		days: f.days.length === 0 ? 'Выберите хотя бы один день' : undefined,
@@ -67,6 +75,7 @@ const OfferFormPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 			await upsert({
 				tid: telegramId,
 				data: {
+					category: f.category || undefined,
 					skills: f.skills,
 					price: Number(f.price),
 					priceUnit: f.priceUnit,
@@ -99,6 +108,18 @@ const OfferFormPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 				subtitle='Для подработки: вас найдут те, кому нужен человек сегодня.'
 				onBack={() => navigate(-1)}
 			/>
+
+			{!!cats?.service.length && (
+				<FormField label='Вид услуг' error={shown.category}>
+					<div className={cx('wk-chipwrap', shown.category && 'wk-chiprow-error')}>
+						{cats.service.map((c) => (
+							<Chip key={c.code} active={f.category === c.code} onClick={() => set('category', c.code)}>
+								{c.title}
+							</Chip>
+						))}
+					</div>
+				</FormField>
+			)}
 
 			<FormField
 				label='Что умеете'

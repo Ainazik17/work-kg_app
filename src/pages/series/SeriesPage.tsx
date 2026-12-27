@@ -41,7 +41,7 @@ export const SeriesListPage: React.FC<{ telegramId: number }> = ({ telegramId })
 							<div style={{ padding: 16 }}>
 								<div className='wk-h3'>{s.title}</div>
 								<div className='wk-meta' style={{ marginTop: 4 }}>
-									{s.episodesCount} сер.{freeEpisodesText(s.freeEpisodesCount) ? ` · ${freeEpisodesText(s.freeEpisodesCount)}` : ''}
+									{s.episodesCount} сер.{!s.hasAccess && freeEpisodesText(s.freeEpisodesCount) ? ` · ${freeEpisodesText(s.freeEpisodesCount)}` : ''}
 								</div>
 							</div>
 						</Panel>

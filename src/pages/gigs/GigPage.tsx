@@ -159,8 +159,15 @@ const GigPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 								variant='line'
 								loading={toggling}
 								onClick={async () => {
-									await setStatus({ id: gig.id, tid: telegramId, isActive: !gig.isActive })
-									showToast(gig.isActive ? 'Задание снято с публикации' : 'Задание снова в ленте', 'info')
+									try {
+										const r = await setStatus({ id: gig.id, tid: telegramId, isActive: !gig.isActive }).unwrap()
+										showToast(
+											gig.isActive ? 'Задание снято с публикации' : r.isActive ? 'Задание снова в ленте' : 'Отправлено на проверку',
+											'info',
+										)
+									} catch (e: any) {
+										showToast(e?.data?.message || 'Не получилось. Проверьте интернет', 'error')
+									}
 								}}
 							>
 								{gig.isActive ? 'Снять' : 'Вернуть'}
@@ -169,9 +176,13 @@ const GigPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 								variant='ink'
 								onClick={async () => {
 									if (!window.confirm('Удалить задание? Это нельзя отменить.')) return
-									await remove({ id: gig.id, tid: telegramId })
-									showToast('Задание удалено')
-									navigate(-1)
+									try {
+										await remove({ id: gig.id, tid: telegramId }).unwrap()
+										showToast('Задание удалено')
+										navigate(-1)
+									} catch (e: any) {
+										showToast(e?.data?.message || 'Не удалось удалить. Проверьте интернет', 'error')
+									}
 								}}
 							>
 								Удалить

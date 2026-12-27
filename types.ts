@@ -233,6 +233,8 @@ export interface ProPlan {
 
 export interface SubscriptionStatus {
 	hasActiveSubscription: boolean
+	/** Бесплатный режим: всё открыто всем, PRO и цены скрыты */
+	freeMode?: boolean
 	status: 'FREE' | 'PRO'
 	planType: ProPlanType | null
 	planTitle: string | null
@@ -302,6 +304,7 @@ export interface Gig {
 	isActive: boolean
 	mine: boolean
 	createdAt: string
+	category?: string | null // код категории
 	// заполняет оператор в админке; у заданий из приложения — пусто
 	categoryTitle?: string | null
 	description?: string | null
@@ -310,8 +313,18 @@ export interface Gig {
 	photos?: string[]
 	status?: string
 }
+/** Категории разовых работ и услуг — ведёт администратор */
+export interface ListingOption {
+	code: string
+	title: string
+}
+export interface ListingCategories {
+	gig: ListingOption[]
+	service: ListingOption[]
+}
 export interface CreateGigData {
 	title: string
+	category?: string
 	workDate: string
 	timeText?: string
 	pay: number
@@ -347,6 +360,7 @@ export interface WorkerOffer {
 	isActive: boolean
 	mine: boolean
 	createdAt: string
+	category?: string | null // код категории
 	// заполняет оператор в админке; у карточек из приложения — пусто
 	title?: string | null
 	categoryTitle?: string | null
@@ -358,6 +372,7 @@ export interface WorkerOffer {
 	status?: string
 }
 export interface UpsertOfferData {
+	category?: string
 	skills: string[]
 	price: number
 	priceUnit: OfferPriceUnit

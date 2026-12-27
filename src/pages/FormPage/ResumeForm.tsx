@@ -36,6 +36,7 @@ export const ResumeForm: React.FC<Props> = ({
 	const {
 		control,
 		handleSubmit,
+		setError,
 		watch,
 		setValue,
 		reset,
@@ -95,6 +96,16 @@ export const ResumeForm: React.FC<Props> = ({
 		showToast('Проверьте отмеченные поля', 'error')
 		focusFirstError()
 	}
+	// Одна профессия в категории — выбирать не из чего, ставим её сами
+	useEffect(() => {
+		if (subcategories.length === 1) setValue('subcategoryId', Number(subcategories[0].id))
+	}, [subcategories, setValue])
+	const professionChosen = (d: ResumeFormData) => {
+		if (d.subcategoryId || subcategories.length === 0) return true
+		setError('subcategoryId', { message: 'Выберите профессию' })
+		onInvalid()
+		return false
+	}
 
 	const numberInput = (field: any, placeholder?: string, error?: unknown) => (
 		<input
@@ -112,7 +123,7 @@ export const ResumeForm: React.FC<Props> = ({
 	return (
 		<form
 			onSubmit={handleSubmit(
-				(d) => onSubmit({ ...d, workPlaces: cleanWorkPlaces(d.workPlaces as any) }),
+				(d) => professionChosen(d) && onSubmit({ ...d, workPlaces: cleanWorkPlaces(d.workPlaces as any) }),
 				onInvalid,
 			)}
 			noValidate
@@ -211,7 +222,7 @@ export const ResumeForm: React.FC<Props> = ({
 					render={({ field }) => (
 						<ElegantSelect
 							placeholder='Выберите вариант'
-							label='Кем хотите работать'
+							label='В какой сфере хотите работать'
 							value={field.value}
 							options={spheres}
 							onChange={(val) => {
@@ -251,7 +262,7 @@ export const ResumeForm: React.FC<Props> = ({
 				</FormField>
 			)}
 			{selectedCategory > 0 && subcategories.length > 0 && (
-				<FormField>
+				<FormField error={errors.subcategoryId?.message}>
 					<Controller
 						name='subcategoryId'
 						control={control}
@@ -261,9 +272,9 @@ export const ResumeForm: React.FC<Props> = ({
 									placeholder={
 										isSubCatLoading
 											? 'Загрузка...'
-											: 'Выберите подкатегорию'
+											: 'Выберите профессию'
 									}
-									label='Подкатегория'
+									label='Профессия'
 									value={field.value}
 									options={subcategories}
 									onChange={field.onChange}

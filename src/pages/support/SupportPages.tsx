@@ -14,6 +14,7 @@ import {
 } from '../../store/store'
 import { SupportCategory, SupportStatus } from '../../../types'
 import { Button, EmptyState, haptic, Loader, Panel, ScreenHeader, SectionHead, SheetOption, StatusPill } from '../../ui/wk'
+import { useFreeMode } from '../../lib/freeMode'
 import { StarInput } from '../../ui/stars'
 
 const tg = (window as any).Telegram?.WebApp
@@ -26,14 +27,17 @@ const STATUS: Record<SupportStatus, { label: string; tone: 'warn' | 'gig' | 'bra
 	REJECTED: { label: '🔴 Отклонено', tone: 'muted' },
 }
 
-const FAQ: { q: string; a: string }[] = [
+// freeA — ответ в бесплатном режиме; paidOnly — вопрос только при включённых тарифах
+const FAQ: { q: string; a: string; freeA?: string; paidOnly?: boolean }[] = [
 	{
 		q: 'Оплатил PRO, но он не включился',
+		paidOnly: true,
 		a: 'PRO включается автоматически после подтверждения оплаты, обычно за 1–2 минуты. Откройте раздел PRO — там видно статус платежа. Если прошло больше 15 минут, создайте обращение «Проблема с оплатой тарифа» и приложите скриншот чека.',
 	},
 	{
 		q: 'Где мои бонусные баллы?',
 		a: 'Профиль → «Мои баллы». Подарочные баллы (за PRO, регистрацию, задания) тратятся на поднятие анкеты: 100 баллов = 24 часа в ТОП. Реферальные (10% с оплат друзей) можно вывести на карту.',
+		freeA: 'Профиль → «Мои баллы». Подарочные баллы (за регистрацию и задания) тратятся на поднятие анкеты: 100 баллов = 24 часа в ТОП. Реферальные можно вывести на карту.',
 	},
 	{
 		q: 'Почему нельзя вывести баллы?',
@@ -64,6 +68,7 @@ export const SupportPage: React.FC<{ telegramId: number }> = ({ telegramId }) =>
 	const navigate = useNavigate()
 	const { data: info, isLoading } = useGetSupportInfoQuery(telegramId)
 	const { data: tickets = [] } = useGetSupportTicketsQuery(telegramId)
+	const freeMode = useFreeMode(telegramId)
 	const [open, setOpen] = useState<number | null>(null)
 
 	if (isLoading) return <Loader />
@@ -113,7 +118,7 @@ export const SupportPage: React.FC<{ telegramId: number }> = ({ telegramId }) =>
 
 			<SectionHead title='Частые вопросы' />
 			<Panel className='space-y-3'>
-				{FAQ.map((f, i) => (
+				{FAQ.filter((f) => !freeMode || !f.paidOnly).map((f, i) => (
 					<div key={i}>
 						<button
 							type='button'
@@ -129,7 +134,7 @@ export const SupportPage: React.FC<{ telegramId: number }> = ({ telegramId }) =>
 						</button>
 						{open === i && (
 							<div className='wk-xs' style={{ marginTop: 6 }}>
-								{f.a}
+								{(freeMode && f.freeA) || f.a}
 							</div>
 						)}
 					</div>

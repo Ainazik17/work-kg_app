@@ -138,11 +138,16 @@ const CreatePage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 				navigate(`/detail/${applyTo}?type=job`, { replace: true })
 				return
 			}
-			showToast('Успешно опубликовано! 🚀')
+			showToast(isVac ? 'Вакансия опубликована' : 'Резюме опубликовано')
 			navigate('/profile')
-		} catch (e) {
+		} catch (e: any) {
 			tg.HapticFeedback.notificationOccurred('error')
-			showToast('Ошибка при сохранении', 'error')
+			showToast(
+				e?.data?.status && e.data.status < 500 && e.data.message
+					? e.data.message
+					: 'Не удалось сохранить. Проверьте интернет и попробуйте ещё раз',
+				'error',
+			)
 		} finally {
 			setIsSubmitting(false)
 		}

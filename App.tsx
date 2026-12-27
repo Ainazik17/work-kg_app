@@ -30,7 +30,6 @@ import {
 	ChevronRight,
 	ChevronDown,
 	Zap,
-	Gamepad2,
 	Gem,
 	Gift,
 	User as UserLucide,
@@ -83,10 +82,11 @@ import {
 	plural,
 	yearsText,
 } from './src/ui/wk'
+import { Directions } from './src/pages/home/Directions'
+import ServicesPage from './src/pages/gigs/ServicesPage'
 import { ListingView } from './src/ui/ListingView'
 import { BANK_SERVICES, formatPhoneKG, formatDate } from './constants'
 import { User, Media, Vacancy, Resume, SocialTask } from './types'
-import { GamesPage } from './src/pages/games/ui/GamesPage'
 import { ProfileDetail } from './src/pages/ProfileDetail'
 import CreatePage from './src/pages/FormPage/CreatePage'
 import EditPage from './src/pages/FormPage/EditPage'
@@ -165,6 +165,7 @@ import NotifySettingsPage from './src/pages/me/NotifySettingsPage'
 import { SeriesListPage, SeriesPage } from './src/pages/series/SeriesPage'
 import { SeriesPromo } from './src/pages/series/SeriesPromo'
 import { SaveHeart } from './src/ui/save'
+import { useFreeMode } from './src/lib/freeMode'
 import { shareListing } from './src/ui/contact'
 
 const tg = (window as any).Telegram?.WebApp
@@ -684,15 +685,7 @@ const HomePage: React.FC<{ user: User | null }> = ({ user }: any) => {
 			{ skip: !telegramId },
 		)
 
-	const spheres = [
-		{ id: 1, name: 'IT-сфера', icon: '💻' },
-		{ id: 2, name: 'Продажи', icon: '🏪' },
-		{ id: 3, name: 'Строительство', icon: '🏗' },
-		{ id: 4, name: 'Маркетинг', icon: '📈' },
-		{ id: 5, name: 'Швейная', icon: '🧵' },
-		{ id: 6, name: 'Логистика', icon: '🚚' },
-		{ id: 7, name: 'Общепит', icon: '☕️' },
-	]
+	const { data: spheres = [] } = useGetSpheresQuery(telegramId, { skip: !telegramId })
 
 	const handleAction = (
 		path: string,
@@ -703,6 +696,7 @@ const HomePage: React.FC<{ user: User | null }> = ({ user }: any) => {
 		navigate(path, { state })
 	}
 
+	const freeMode = useFreeMode(telegramId)
 	const firstName = user?.firstName || tgUser?.first_name || 'Гость'
 	const [homeParams, setHomeParams] = useSearchParams()
 	const homeTab = homeParams.get('tab') === 'gigs' ? 'gigs' : 'jobs'
@@ -723,24 +717,25 @@ const HomePage: React.FC<{ user: User | null }> = ({ user }: any) => {
 						{firstName}
 					</div>
 				</div>
-				<IconButton
-					label='PRO доступ'
-					onClick={() => handleAction('/subscription')}
-				>
-					<Gem size={20} strokeWidth={1.8} />
-				</IconButton>
+				{!freeMode && (
+					<IconButton
+						label='PRO доступ'
+						onClick={() => handleAction('/subscription')}
+					>
+						<Gem size={20} strokeWidth={1.8} />
+					</IconButton>
+				)}
 			</header>
 
 			<h1 className='wk-h1' style={{ marginTop: 26 }}>
-				Работа в лучших
-				<br />
-				местах Бишкека
+				Что вы ищете?
 			</h1>
+			<Directions />
 
 			<button
 				className='wk-search'
-				style={{ marginTop: 20 }}
-				onClick={() => handleAction('/search')}
+				style={{ marginTop: 16 }}
+				onClick={() => handleAction('/search', 'light', { focus: true })}
 			>
 				<Search size={20} strokeWidth={1.8} />
 				<span className='wk-search__ph'>Должность или компания</span>
@@ -778,7 +773,7 @@ const HomePage: React.FC<{ user: User | null }> = ({ user }: any) => {
 							})
 						}
 					>
-						{s.icon} {s.name}
+						{s.name}
 					</Chip>
 				))}
 			</div>
@@ -816,18 +811,8 @@ const HomePage: React.FC<{ user: User | null }> = ({ user }: any) => {
 				</div>
 			</div>
 
-			<div className='grid grid-cols-2' style={{ gap: 12, marginTop: 12 }}>
-				<Panel press onClick={() => handleAction('/games')} style={{ padding: 16 }}>
-					<span
-						className='flex items-center justify-center'
-						style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--gig-soft)', color: 'var(--gig)' }}
-					>
-						<Gamepad2 size={20} strokeWidth={1.8} />
-					</span>
-					<div style={{ fontWeight: 700, marginTop: 12 }}>Игры</div>
-					<div className='wk-xs'>Отдохни от поиска</div>
-				</Panel>
-				<Panel press onClick={() => handleAction('/subscription')} style={{ padding: 16 }}>
+			{!freeMode && (
+				<Panel press onClick={() => handleAction('/subscription')} style={{ padding: 16, marginTop: 12 }}>
 					<span
 						className='flex items-center justify-center'
 						style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--brand-soft)', color: 'var(--brand)' }}
@@ -837,7 +822,7 @@ const HomePage: React.FC<{ user: User | null }> = ({ user }: any) => {
 					<div style={{ fontWeight: 700, marginTop: 12 }}>PRO</div>
 					<div className='wk-xs'>Контакты без лимита</div>
 				</Panel>
-			</div>
+			)}
 
 			<GeoPromoCard />
 
@@ -1013,7 +998,7 @@ const GigsTab: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 
 			{others.length > 0 && (
 				<>
-					<SectionHead title='Готовы подработать' />
+					<SectionHead title='Готовы подработать' right='Все' onRight={() => navigate('/services')} />
 					<div className='wk-stack'>
 						{others.map((o) => (
 							<JobCard
@@ -1082,13 +1067,14 @@ const SearchPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 		userLongitude: loc?.lng || null,
 	}
 
-	const { data: jobResults = [], isFetching: isJobFetching } =
+	const { data: jobResults = [], isFetching: isJobFetching, isError: isJobError, refetch: refetchJobs } =
 		useSearchVacanciesQuery(searchArgs, { skip: type !== 'job' })
-	const { data: workerResults = [], isFetching: isWorkerFetching } =
+	const { data: workerResults = [], isFetching: isWorkerFetching, isError: isWorkerError, refetch: refetchWorkers } =
 		useSearchResumesQuery(searchArgs, { skip: type !== 'worker' })
 
 	const results = type === 'job' ? jobResults : workerResults
 	const loading = isJobFetching || isWorkerFetching
+	const failed = type === 'job' ? isJobError : isWorkerError
 
 	useEffect(() => {
 		const params: any = { type, cityId }
@@ -1120,7 +1106,7 @@ const SearchPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 				<label className='wk-search flex-1' style={{ height: 50 }}>
 					<Search size={20} strokeWidth={1.8} />
 					<input
-						autoFocus={!query && !sphereId}
+						autoFocus={!!s.focus}
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
 						placeholder='Должность или компания'
@@ -1170,11 +1156,7 @@ const SearchPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 						/>
 						<ElegantSelect
 							disabled={!categoryId || subcategories.length === 0}
-							placeholder={
-								subcategories.length === 0
-									? 'Нет подкат.'
-									: 'Подкатегория'
-							}
+							placeholder='Профессия'
 							value={subcategoryId}
 							options={subcategories}
 							onChange={setSubcategoryId}
@@ -1182,6 +1164,17 @@ const SearchPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 					</>
 				)}
 			</div>
+
+			{/* Следующий шаг: не искать самому, а чтобы нашли тебя */}
+			<Button
+				variant='line'
+				block
+				style={{ marginTop: 14 }}
+				onClick={() => navigate('/create', { state: { type: type === 'job' ? 'res' : 'vac' } })}
+			>
+				<Plus size={18} strokeWidth={2} />
+				{type === 'job' ? 'Создать резюме — вам напишут' : 'Разместить вакансию'}
+			</Button>
 
 			<SectionHead
 				title={type === 'job' ? 'Вакансии' : 'Сотрудники'}
@@ -1194,6 +1187,18 @@ const SearchPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 						<Skeleton key={i} height={128} />
 					))}
 				</div>
+			) : failed ? (
+				<Panel className='text-center'>
+					<div className='wk-sub'>Не удалось загрузить. Проверьте интернет</div>
+					<Button
+						size='sm'
+						variant='ink'
+						style={{ marginTop: 12 }}
+						onClick={() => (type === 'job' ? refetchJobs() : refetchWorkers())}
+					>
+						Повторить
+					</Button>
+				</Panel>
 			) : results.length > 0 ? (
 				<div className='wk-stack'>
 					{results.map((item) => (
@@ -1487,6 +1492,7 @@ const ProfilePage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 	// --- RTK QUERY ДАННЫЕ ---
 	const { data: user } = useGetUserQuery(telegramId)
 	const { data: proStatus } = useGetSubscriptionStatusQuery(telegramId)
+	const freeMode = useFreeMode(telegramId)
 	const { data: supportInfo } = useGetSupportInfoQuery(telegramId)
 	const { data: resumes = [], isLoading: resLoading } =
 		useGetUserResumesQuery(telegramId)
@@ -1783,7 +1789,7 @@ const ProfilePage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 							value: 'Настроить',
 							onClick: () => navigate('/notifications'),
 						},
-						{
+						...(freeMode ? [] : [{
 							icon: <Gem size={20} strokeWidth={1.8} />,
 							label: 'PRO',
 							value: proStatus?.hasActiveSubscription
@@ -1791,7 +1797,7 @@ const ProfilePage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 								: 'Контакты без лимита',
 							valueOk: !!proStatus?.hasActiveSubscription,
 							onClick: () => navigate('/subscription'),
-						},
+						}]),
 					]}
 				/>
 			</div>
@@ -2204,6 +2210,8 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 	// Два кошелька: выводимые (реферальные) и подарочные (только внутри WORK KG)
 	const { data: points } = useGetPointsBalanceQuery(telegramId)
 
+	const freeMode = useFreeMode(telegramId)
+
 	// Заработано на приглашениях (10% с оплат PRO друзьями). Курс: 100 баллов = 10 сом
 	const totalEarned = info?.earnedPoints ?? 0
 	const somEquivalent = (totalEarned * 0.1).toFixed(2)
@@ -2218,7 +2226,7 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 
 	const handleShare = () => {
 		if (!info?.referralLink) return
-		const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(info.referralLink)}&text=${encodeURIComponent('Зарабатывай вместе с WORK KG! 💸')}`
+		const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(info.referralLink)}&text=${encodeURIComponent(freeMode ? 'Работа и сотрудники в WORK KG — бесплатно!' : 'Зарабатывай вместе с WORK KG! 💸')}`
 		tg.openTelegramLink(shareUrl)
 		tg.HapticFeedback.impactOccurred('medium')
 	}
@@ -2275,11 +2283,11 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 				<div className='wk-h3'>Как работают баллы</div>
 				<div className='space-y-3' style={{ marginTop: 10 }}>
 					<div className='wk-xs'>
-						🎁 <b>Подарочные</b> — даём за покупку PRO (+500, +1 500 или +3 000), регистрацию и задания. Тратьте их на
+						🎁 <b>Подарочные</b> — даём за {freeMode ? '' : 'покупку PRO (+500, +1 500 или +3 000), '}регистрацию и задания. Тратьте их на
 						поднятие анкеты или вакансии в ТОП: 100 баллов = 24 часа.
 					</div>
 					<div className='wk-xs'>
-						💸 <b>Реферальные</b> — 10% с каждой оплаты PRO приглашённым другом. Их можно вывести на карту или кошелёк.
+						💸 <b>Реферальные</b> — {freeMode ? 'начислены за приглашённых друзей' : '10% с каждой оплаты PRO приглашённым другом'}. Их можно вывести на карту или кошелёк.
 					</div>
 				</div>
 				{!!points?.giftBalance && (
@@ -2321,7 +2329,7 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 					<div>
 						<div className='wk-h3'>🎁 Подарочные баллы</div>
 						<div className='wk-xs' style={{ marginTop: 4 }}>
-							Бонус за PRO и задания. Тратятся внутри WORK KG — например, на поднятие объявлений. На карту не выводятся
+							{freeMode ? 'Бонус за регистрацию и задания' : 'Бонус за PRO и задания'}. Тратятся внутри WORK KG — например, на поднятие объявлений. На карту не выводятся
 						</div>
 					</div>
 					<div style={{ fontWeight: 800, fontSize: 22, whiteSpace: 'nowrap' }}>
@@ -2334,7 +2342,7 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 				<StatsBlock
 					items={[
 						{ value: fmtNum(info?.referralsCount || 0), label: 'приглашено' },
-						{ value: fmtNum(info?.payingReferralsCount || 0), label: 'оплатили PRO' },
+						...(freeMode ? [] : [{ value: fmtNum(info?.payingReferralsCount || 0), label: 'оплатили PRO' }]),
 						{ value: fmtMoney(somEquivalent), label: 'сом' },
 					]}
 				/>
@@ -2342,8 +2350,13 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 
 			<Panel style={{ marginTop: 14 }}>
 				<div className='wk-h3'>
-					Пригласите друга — {rewardPercent}% с каждой его оплаты PRO
+					{freeMode ? 'Пригласите друга' : `Пригласите друга — ${rewardPercent}% с каждой его оплаты PRO`}
 				</div>
+				{freeMode ? (
+					<div className='wk-xs' style={{ marginTop: 4 }}>
+						Сейчас все функции WORK KG бесплатны для всех
+					</div>
+				) : (
 				<div className='wk-xs' style={{ marginTop: 4 }}>
 					Баллы приходят, когда друг оплатит или продлит WORK KG PRO, — в течение {info?.rewardMonths ?? 12} месяцев с его первой покупки
 					{info?.examples?.length
@@ -2354,6 +2367,7 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 						: ''}
 					. Их можно вывести на карту или кошелёк{points?.holdDays ? ` через ${points.holdDays} дней после оплаты друга` : ''}.
 				</div>
+				)}
 				<div
 					className='flex items-center'
 					style={{
@@ -2618,9 +2632,7 @@ const AppContent: React.FC = () => {
 			tg.SettingsButton.show()
 			const onSettingsClick = () => {
 				haptic.impact('medium')
-				tg.showAlert(
-					'Настройки профиля будут доступны в следующем обновлении',
-				)
+				navigate('/notifications')
 			}
 			tg.SettingsButton.onClick(onSettingsClick)
 			return () => tg.SettingsButton.offClick(onSettingsClick)
@@ -2677,7 +2689,7 @@ const AppContent: React.FC = () => {
 		}
 	}, [navigate, location.pathname])
 
-	const showNav = ['/', '/search', '/companies', '/deals', '/profile', '/bonuses', '/games'].includes(
+	const showNav = ['/', '/search', '/services', '/companies', '/deals', '/profile', '/bonuses'].includes(
 		location.pathname,
 	)
 
@@ -2693,7 +2705,6 @@ const AppContent: React.FC = () => {
 	return (
 		<div className='min-h-screen flex flex-col overflow-x-hidden' style={{ background: 'var(--bg)', color: 'var(--ink)' }}>
 			<main
-				style={{ paddingTop: path === '/games' ? 'var(--sat)' : 0 }}
 				className='flex-1 w-full max-w-xl mx-auto'
 			>
 				<ProPaymentWatcher telegramId={telegramId} />
@@ -2706,7 +2717,6 @@ const AppContent: React.FC = () => {
 						path='/search'
 						element={<SearchPage telegramId={telegramId} />}
 					/>
-					<Route path='/games' element={<GamesPage />} />
 					<Route
 						path='/create'
 						element={<CreatePage telegramId={telegramId} />}
@@ -2779,6 +2789,7 @@ const AppContent: React.FC = () => {
 						path='/my-applications'
 						element={<MyApplicationsPage telegramId={telegramId} />}
 					/>
+					<Route path='/services' element={<ServicesPage telegramId={telegramId} />} />
 					<Route path='/saved' element={<SavedPage telegramId={telegramId} />} />
 					<Route path='/series' element={<SeriesListPage telegramId={telegramId} />} />
 					<Route path='/series/:id' element={<SeriesPage telegramId={telegramId} />} />

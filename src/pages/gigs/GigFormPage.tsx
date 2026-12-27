@@ -2,7 +2,7 @@
 import React, { useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AddressAutocomplete2GIS, useToast } from '../../../App'
-import { useCreateGigMutation, useGetUserProfileQuery } from '../../store/store'
+import { useCreateGigMutation, useGetListingCategoriesQuery, useGetUserProfileQuery } from '../../store/store'
 import { formatPhoneKG } from '../../../constants'
 import type { GigPayUnit } from '../../../types'
 import { FormField, inputCls } from '../FormPage'
@@ -15,6 +15,7 @@ const PEOPLE = ['1', '2', '3', '4', '5+']
 
 const initial = {
 	title: '',
+	category: '',
 	when: '' as WhenKind,
 	date: '',
 	timeText: '',
@@ -37,6 +38,7 @@ const GigFormPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 	const dateRef = useRef<HTMLInputElement>(null)
 	const set = <K extends keyof typeof initial>(k: K, v: (typeof initial)[K]) =>
 		setF((p) => ({ ...p, [k]: v }))
+	const { data: cats } = useGetListingCategoriesQuery()
 	const { data: profile } = useGetUserProfileQuery(telegramId)
 	usePrefillPhone(profile?.phone, f.phone, (p) => set('phone', p))
 
@@ -54,6 +56,7 @@ const GigFormPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 					? 'Коротко: что нужно сделать'
 					: 'Опишите задание — минимум 10 символов'
 				: undefined,
+		category: cats?.gig.length && !cats.gig.some((c) => c.code === f.category) ? 'Выберите, какая это работа' : undefined,
 		when: !workDate ? 'Выберите вариант' : undefined,
 		pay: !(Number(f.pay) > 0) ? 'Укажите оплату' : undefined,
 		address: f.address.trim().length < 3 ? 'Укажите адрес' : undefined,
@@ -67,6 +70,7 @@ const GigFormPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 				tid: telegramId,
 				data: {
 					title: f.title.trim(),
+					category: f.category || undefined,
 					workDate,
 					timeText: f.timeText.trim() || undefined,
 					pay: Number(f.pay),
@@ -111,6 +115,18 @@ const GigFormPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 					maxLength={255}
 				/>
 			</FormField>
+
+			{!!cats?.gig.length && (
+				<FormField label='Какая это работа' error={shown.category}>
+					<div className={cx('wk-chipwrap', shown.category && 'wk-chiprow-error')}>
+						{cats.gig.map((c) => (
+							<Chip key={c.code} active={f.category === c.code} onClick={() => set('category', c.code)}>
+								{c.title}
+							</Chip>
+						))}
+					</div>
+				</FormField>
+			)}
 
 			<FormField
 				label='Голосом'

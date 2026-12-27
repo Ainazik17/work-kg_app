@@ -48,8 +48,8 @@ export const VacancyForm: React.FC<Props> = ({
 		sphereId: 0,
 		categoryId: 0,
 		subcategoryId: 0,
-		minAge: 0,
-		maxAge: 0,
+		minAge: 18,
+		maxAge: 60,
 		preferredGender: 'ANY',
 		phone: '+996',
 		experienceInYear: 0,
@@ -66,6 +66,7 @@ export const VacancyForm: React.FC<Props> = ({
 	const {
 		control,
 		handleSubmit,
+		setError,
 		watch,
 		setValue,
 		reset,
@@ -133,6 +134,16 @@ export const VacancyForm: React.FC<Props> = ({
 		showToast('Проверьте отмеченные поля', 'error')
 		focusFirstError()
 	}
+	// Одна профессия в категории — выбирать не из чего, ставим её сами
+	useEffect(() => {
+		if (subcategories.length === 1) setValue('subcategoryId', Number(subcategories[0].id))
+	}, [subcategories, setValue])
+	const professionChosen = (d: VacancyFormData) => {
+		if (d.subcategoryId || subcategories.length === 0) return true
+		setError('subcategoryId', { message: 'Выберите профессию' })
+		onInvalid()
+		return false
+	}
 
 	const numberInput = (field: any, placeholder?: string, error?: unknown) => (
 		<input
@@ -148,7 +159,7 @@ export const VacancyForm: React.FC<Props> = ({
 	)
 
 	return (
-		<form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate>
+		<form onSubmit={handleSubmit((d) => professionChosen(d as VacancyFormData) && onSubmit(d as VacancyFormData), onInvalid)} noValidate>
 			<FormField label='Должность' error={errors.title?.message}>
 				<Controller
 					name='title'
@@ -349,21 +360,21 @@ export const VacancyForm: React.FC<Props> = ({
 			)}
 
 			{selectedCategory > 0 && subcategories.length > 0 && (
-				<FormField>
+				<FormField error={errors.subcategoryId?.message}>
 					<Controller
 						name='subcategoryId'
 						control={control}
 						render={({ field }) => (
 							<div className={isSubCatLoading ? 'opacity-60' : ''}>
 								<ElegantSelect
-									label='Подкатегория'
+									label='Профессия'
 									value={field.value ?? 0}
 									options={subcategories}
 									onChange={field.onChange}
 									placeholder={
 										isSubCatLoading
 											? 'Загрузка...'
-											: 'Выберите подкатегорию'
+											: 'Выберите профессию'
 									}
 								/>
 							</div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useToast } from '../../../App'
 import {
 	useCreatePaymentMutation,
@@ -10,6 +10,7 @@ import {
 } from '../../store/store'
 import { ProPayment, ProPlan, ProPlanType } from '../../../types'
 import { fmtNum, Loader, Panel, plural, ScreenHeader, SectionHead, SheetOption, StatusPill } from '../../ui/wk'
+import { useFreeMode } from '../../lib/freeMode'
 import { usePendingProPayment } from './ProPaymentWatcher'
 import { fmtShortDate, savePending } from './proPending'
 
@@ -40,11 +41,13 @@ export const ProPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 	const [createPayment, { isLoading: isMutationLoading }] = useCreatePaymentMutation()
 	const [track] = useTrackProEventMutation()
 	const pending = usePendingProPayment(telegramId)
+	const freeMode = useFreeMode(telegramId)
 	const [buying, setBuying] = useState<ProPlanType | null>(null)
 
 	useEffect(() => {
+		if (pageLoading || freeMode) return
 		track({ tid: telegramId, event: 'PAGE_VIEW' }).catch(() => {})
-	}, [telegramId])
+	}, [telegramId, pageLoading, freeMode])
 
 	const buy = async (p: ProPlan) => {
 		setBuying(p.planType)
@@ -64,6 +67,9 @@ export const ProPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 	}
 
 	if (pageLoading || plansLoading) return <Loader />
+
+	// Бесплатный режим: страница тарифов скрыта, в т.ч. по старым ссылкам из бота
+	if (freeMode) return <Navigate to='/' replace />
 
 	const active = !!status?.hasActiveSubscription
 
