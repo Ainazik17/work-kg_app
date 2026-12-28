@@ -675,7 +675,8 @@ export const isoDate = (d: Date) =>
 	`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /** «Сегодня» / «Завтра» / «Сб» */
-export const gigDayLabel = (workDate: string) => {
+export const gigDayLabel = (workDate?: string | null) => {
+	if (!workDate) return 'Любой'
 	const today = new Date()
 	const tomorrow = new Date()
 	tomorrow.setDate(today.getDate() + 1)

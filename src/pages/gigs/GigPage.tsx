@@ -84,7 +84,7 @@ const GigPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 			</h1>
 			<div style={{ marginTop: 10, fontSize: 22, fontWeight: 700, letterSpacing: '-.02em' }}>
 				{payText(gig.pay, gig.payUnit === 'TOTAL' ? undefined : gig.payUnit)}
-				{gig.payUnit === 'TOTAL' && (
+				{gig.pay != null && gig.payUnit === 'TOTAL' && (
 					<span style={{ fontSize: 14, fontWeight: 500, color: 'var(--muted)' }}> за всё</span>
 				)}
 			</div>
@@ -112,7 +112,7 @@ const GigPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 			<div style={{ marginTop: 20 }}>
 				<FactTiles
 					items={[
-						{ label: 'Когда', value: `${gigDayLabel(gig.workDate)}${gigTime(gig.timeText) !== '—' ? `, ${gigTime(gig.timeText)}` : ''}` },
+						{ label: 'Когда', value: !gig.workDate ? 'По договорённости' : `${gigDayLabel(gig.workDate)}${gigTime(gig.timeText) !== '—' ? `, ${gigTime(gig.timeText)}` : ''}` },
 						{ label: 'Людей', value: gig.peopleCount },
 						{ label: 'Где', value: distanceText(gig.distanceKm) || gig.cityName },
 					]}
