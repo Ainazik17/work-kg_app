@@ -72,7 +72,7 @@ export const ListingView: React.FC<{
 	const coverPhoto = photo || (isJob ? company?.coverUrl : null)
 	const brandName = isJob ? company?.name || item.companyName || item.title : item.name
 
-	// Рисунок и цвет те же, что в карточке списка
+	// Фото то же, что в карточке списка
 	const art = isJob ? artFor(item.title, item.companyName, item.subcategoryName, item.categoryName) : undefined
 	const artSeed = `${item.companyName || item.title}${item.title}`
 	const logoSrc = company?.logoUrl || item.companyLogoUrl
@@ -129,7 +129,7 @@ export const ListingView: React.FC<{
 
 			<div className='wk-pad'>
 				{isJob ? (
-					// Баннер или рисунок уже сверху — второй раз то же самое не показываем
+					// Есть баннер компании — второй раз логотип не показываем
 					logoSrc && !coverPhoto && <Logo
 						name={brandName}
 						src={logoSrc}
