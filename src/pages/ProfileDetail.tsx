@@ -1,3 +1,4 @@
+import { noTelegramText } from '../ui/contact'
 import React, { useContext, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -52,6 +53,11 @@ export const ProfileDetail: React.FC<{ telegramId: number }> = ({
 
 	const handleContactClick = (platform: 'whatsapp' | 'telegram') => {
 		if (!item) return
+		const username = String(item.telegramUsername || (item as any).userName || '').trim().replace(/^@/, '')
+		if (platform === 'telegram' && !username) {
+			showToast(noTelegramText((item as any).phone), 'info')
+			return
+		}
 		trackContactClick({
 			type: isJob ? 'job' : 'worker',
 			id: item.id,
@@ -67,8 +73,6 @@ export const ProfileDetail: React.FC<{ telegramId: number }> = ({
 			if (tg) tg.openLink(url, { try_instant_view: false })
 			else window.open(url, '_blank')
 		} else {
-			let username = item.telegramUsername || (item as any).userName || ''
-			username = username.replace(/^@/, '')
 			const url = `https://t.me/${username}`
 			if (tg) tg.openTelegramLink(url)
 			else window.open(url, '_blank')

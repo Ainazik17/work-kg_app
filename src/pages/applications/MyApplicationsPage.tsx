@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useToast } from '../../../App'
 import { useGetMyApplicationsQuery } from '../../store/store'
 import { Button, EmptyState, Loader, Logo, ScreenHeader, StatusPill } from '../../ui/wk'
-import { openTelegram, openWhatsApp } from '../../ui/contact'
+import { noTelegramText, openTelegram, openWhatsApp } from '../../ui/contact'
 import { STATUS_APPLICANT, ago } from './status'
 
 const MyApplicationsPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
@@ -62,7 +62,7 @@ const MyApplicationsPage: React.FC<{ telegramId: number }> = ({ telegramId }) =>
 										<Button
 											variant='tg'
 											size='sm'
-											onClick={() => openTelegram(a.employerUsername) || showToast('Telegram не указан', 'error')}
+											onClick={() => openTelegram(a.employerUsername) || showToast(noTelegramText(a.employerPhone), 'info')}
 										>
 											Telegram
 										</Button>

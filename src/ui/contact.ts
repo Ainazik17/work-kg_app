@@ -21,6 +21,12 @@ export const openTelegram = (username: string | undefined | null) => {
 	return true
 }
 
+/** Нажали «Telegram», а username у человека не указан */
+export const noTelegramText = (phone?: string | null) =>
+	(phone || '').replace(/\D/g, '').length >= 9
+		? 'Telegram не указан. Лучше свяжитесь по WhatsApp'
+		: 'Telegram не указан'
+
 export const open2GIS = (address: string, city?: string) => {
 	const url = `https://2gis.kg/search/${encodeURIComponent(`${city ? city + ', ' : ''}${address}`)}`
 	if (tg?.openLink) tg.openLink(url)

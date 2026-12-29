@@ -166,7 +166,7 @@ import { SeriesListPage, SeriesPage } from './src/pages/series/SeriesPage'
 import { SeriesPromo } from './src/pages/series/SeriesPromo'
 import { SaveHeart } from './src/ui/save'
 import { useFreeMode } from './src/lib/freeMode'
-import { shareListing } from './src/ui/contact'
+import { noTelegramText, shareListing } from './src/ui/contact'
 
 const tg = (window as any).Telegram?.WebApp
 
@@ -212,10 +212,13 @@ const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
 		message: string
 		type: 'success' | 'error' | 'info'
 	} | null>(null)
+	const toastTimer = React.useRef<number | undefined>(undefined)
 	const showToast = useCallback(
 		(message: string, type: 'success' | 'error' | 'info' = 'success') => {
 			setToast({ message, type })
-			setTimeout(() => setToast(null), 2300)
+			// Таймер прошлого сообщения не должен закрыть новое; длинный текст держим дольше
+			clearTimeout(toastTimer.current)
+			toastTimer.current = window.setTimeout(() => setToast(null), message.length > 40 ? 4000 : 2300)
 			if (tg?.HapticFeedback) {
 				tg.HapticFeedback.notificationOccurred(
 					type === 'error' ? 'error' : 'success',
@@ -1330,6 +1333,13 @@ const DetailPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 	const handleContactClick = (platform: 'whatsapp' | 'telegram') => {
 		if (!item) return
 
+		// Очищаем юзернейм от @ и лишних пробелов
+		const username = (item.telegramUsername || '').trim().replace(/^@/, '')
+		if (platform === 'telegram' && !username) {
+			showToast(noTelegramText(item.phone), 'info')
+			return
+		}
+
 		// Трекаем клик
 		trackContact({
 			type: type === 'worker' ? 'worker' : 'job',
@@ -1353,15 +1363,6 @@ const DetailPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 			if (tg) tg.openLink(url, { try_instant_view: false })
 			else window.open(url, '_blank')
 		} else {
-			// Логика для Telegram
-			// Очищаем юзернейм от @ и лишних пробелов
-			const username = (item.telegramUsername || '').trim().replace(/^@/, '')
-
-			if (!username) {
-				showToast('Username не указан', 'error')
-				return
-			}
-
 			const url = `https://t.me/${username}`
 
 			// ВАЖНО: tg.openTelegramLink лучше подходит для t.me ссылок внутри приложения

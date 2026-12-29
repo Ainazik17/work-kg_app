@@ -16,7 +16,7 @@ import {
 	haptic,
 	plural,
 } from '../../ui/wk'
-import { openTelegram, openWhatsApp } from '../../ui/contact'
+import { noTelegramText, openTelegram, openWhatsApp } from '../../ui/contact'
 import { STATUS_APPLICANT, STATUS_EMPLOYER, ago } from './status'
 
 const ApplicationPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
@@ -61,7 +61,7 @@ const ApplicationPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 						>
 							WhatsApp
 						</Button>
-						<Button variant='tg' onClick={() => openTelegram(a.employerUsername) || showToast('Telegram не указан', 'error')}>
+						<Button variant='tg' onClick={() => openTelegram(a.employerUsername) || showToast(noTelegramText(a.employerPhone), 'info')}>
 							Telegram
 						</Button>
 					</div>
@@ -218,7 +218,7 @@ const ApplicationPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 						</Button>
 						<Button
 							variant='tg'
-							onClick={() => openTelegram(a.telegramUsername) || showToast('Telegram не указан', 'error')}
+							onClick={() => openTelegram(a.telegramUsername) || showToast(noTelegramText(a.phone), 'info')}
 						>
 							Telegram
 						</Button>
