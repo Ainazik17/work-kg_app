@@ -21,9 +21,17 @@ const loadApi = () => {
 				prev?.()
 				resolve(window.YT)
 			}
-			const s = document.createElement('script')
-			s.src = 'https://www.youtube.com/iframe_api'
-			document.head.appendChild(s)
+			// Связь с YouTube бывает рваной: не загрузилось — пробуем снова, а не крутим загрузку вечно
+			const load = (attempt: number) => {
+				const s = document.createElement('script')
+				s.src = 'https://www.youtube.com/iframe_api'
+				s.onerror = () => {
+					s.remove()
+					window.setTimeout(() => load(attempt + 1), Math.min(1000 * attempt, 5000))
+				}
+				document.head.appendChild(s)
+			}
+			load(1)
 		})
 	}
 	return apiPromise
@@ -53,8 +61,10 @@ export const YouTubePlayer: React.FC<Props> = ({ videoId, poster, onEnded }) => 
 	const [playing, setPlaying] = useState(false)
 	const [started, setStarted] = useState(false)
 	// До запуска плеер YouTube (название, логотип) закрыт нашей обложкой.
-	// iOS иногда не даёт запустить видео из своей кнопки — тогда открываем только кнопку ▶ самого плеера.
-	const [needTap, setNeedTap] = useState(false)
+	// iOS запускает видео со звуком, только если нажали внутри самого плеера (команда playVideo из нашей
+	// кнопки не считается нажатием). Поэтому на телефоне обложка пропускает нажатие сквозь себя в iframe.
+	const [direct, setDirect] = useState(() => !!window.matchMedia?.('(pointer: coarse)').matches)
+	const [loading, setLoading] = useState(false)
 	const startTimer = useRef<number | undefined>(undefined)
 	const [time, setTime] = useState(0)
 	const [duration, setDuration] = useState(0)
@@ -67,7 +77,7 @@ export const YouTubePlayer: React.FC<Props> = ({ videoId, poster, onEnded }) => 
 		setReady(false)
 		setPlaying(false)
 		setStarted(false)
-		setNeedTap(false)
+		setLoading(false)
 		setTime(0)
 		loadApi().then((YT) => {
 			if (cancelled || !mount.current) return
@@ -102,8 +112,12 @@ export const YouTubePlayer: React.FC<Props> = ({ videoId, poster, onEnded }) => 
 							hideCaptions(player.current)
 							setPlaying(true)
 							setStarted(true)
+							setLoading(false)
 							setDuration(player.current?.getDuration?.() || 0)
+						} else if (st === 3) {
+							setLoading(true)
 						} else if (st === 2 || st === 0) {
+							setLoading(false)
 							setPlaying(false)
 							setShowUi(true)
 						}
@@ -138,19 +152,24 @@ export const YouTubePlayer: React.FC<Props> = ({ videoId, poster, onEnded }) => 
 	}
 	useEffect(() => () => window.clearTimeout(hideTimer.current), [])
 
-	// Своя кнопка ▶ на обложке. Не запустилось за 1.5 с (iOS) — просим нажать ▶ в самом плеере
+	// Своя кнопка ▶ (компьютер). Запуск запрещён — следующее нажатие пропускаем в сам плеер.
+	// Состояние 3 — видео ещё грузится, это не отказ.
 	const start = () => {
 		const p = player.current
-		if (!p) return
+		if (!ready || !p) return
 		try {
 			p.playVideo()
 		} catch {
 			/* ignore */
 		}
+		setLoading(true)
 		window.clearTimeout(startTimer.current)
 		startTimer.current = window.setTimeout(() => {
-			if (p.getPlayerState?.() !== 1) setNeedTap(true)
-		}, 1500)
+			const st = p.getPlayerState?.()
+			if (st === 1 || st === 3) return
+			setLoading(false)
+			setDirect(true)
+		}, 2500)
 	}
 	useEffect(() => () => window.clearTimeout(startTimer.current), [])
 
@@ -221,7 +240,7 @@ export const YouTubePlayer: React.FC<Props> = ({ videoId, poster, onEnded }) => 
 				<div ref={mount} style={{ position: 'absolute', left: 0, right: 0, top: -CROP, bottom: -CROP }} />
 			</div>
 
-			{/* Щит: iframe никогда не нажимается напрямую, кроме кнопки ▶ в центре в запасном режиме iOS */}
+			{/* Щит: после запуска iframe напрямую не нажимается */}
 			{started ? (
 				<div
 					onClick={toggle}
@@ -229,44 +248,46 @@ export const YouTubePlayer: React.FC<Props> = ({ videoId, poster, onEnded }) => 
 					onMouseMove={poke}
 					style={{ position: 'absolute', inset: 0, cursor: 'pointer' }}
 				/>
-			) : needTap ? (
-				<>
-					{/* верх (название) и низ (логотип YouTube) закрыты, середина с кнопкой ▶ — открыта */}
-					<div onContextMenu={block} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '30%', background: '#000' }} />
-					<div onContextMenu={block} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '30%', background: '#000' }}>
-						<div style={{ color: '#fff', fontSize: 13, textAlign: 'center', marginTop: 10, opacity: 0.85 }}>
-							Нажмите ▶ ещё раз
-						</div>
-					</div>
-					<div onContextMenu={block} style={{ position: 'absolute', left: 0, top: '30%', bottom: '30%', width: '30%', background: '#000' }} />
-					<div onContextMenu={block} style={{ position: 'absolute', right: 0, top: '30%', bottom: '30%', width: '30%', background: '#000' }} />
-				</>
 			) : (
-				/* Обложка с нашей кнопкой ▶ поверх всего плеера YouTube */
-				<div
-					onClick={start}
-					onContextMenu={block}
-					className='flex items-center justify-center'
-					style={{ position: 'absolute', inset: 0, background: '#000', cursor: 'pointer' }}
-				>
-					{poster && (
-						<img src={poster} alt='' style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-					)}
-					<span
+				<>
+					{/* Обложка с нашей кнопкой ▶. direct: нажатие проходит сквозь неё в плеер YouTube */}
+					<div
+						onClick={start}
+						onContextMenu={block}
 						className='flex items-center justify-center'
 						style={{
-							position: 'relative',
-							width: 64,
-							height: 64,
-							borderRadius: 999,
-							background: 'rgba(255,255,255,.92)',
-							color: '#000',
-							opacity: ready ? 1 : 0.5,
+							position: 'absolute',
+							inset: 0,
+							background: '#000',
+							cursor: 'pointer',
+							pointerEvents: direct && ready ? 'none' : 'auto',
 						}}
 					>
-						<Play size={28} fill='currentColor' />
-					</span>
-				</div>
+						{poster && (
+							<img src={poster} alt='' style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+						)}
+						<span
+							className='flex items-center justify-center'
+							style={{
+								position: 'relative',
+								width: 64,
+								height: 64,
+								borderRadius: 999,
+								background: ready && !loading ? 'rgba(255,255,255,.92)' : 'rgba(0,0,0,.55)',
+								color: '#000',
+							}}
+						>
+							{ready && !loading ? <Play size={28} fill='currentColor' /> : <span className='wk-spinner' style={{ color: '#fff' }} />}
+						</span>
+					</div>
+					{/* Края, где у YouTube бывают название и логотип, не нажимаются */}
+					{direct && ready && (
+						<>
+							<div onContextMenu={block} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '12%' }} />
+							<div onContextMenu={block} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '12%' }} />
+						</>
+					)}
+				</>
 			)}
 
 			{/* На паузе прячем то, что YouTube показывает поверх видео (название, похожие ролики) */}
