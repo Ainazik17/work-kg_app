@@ -204,6 +204,8 @@ export interface ReferralInfo {
 	referralsCount: number
 	/** Подарочные баллы за каждого нового пользователя по ссылке */
 	rewardPerReferral: number
+	/** Цена поднятия в топ на 24 часа, баллы */
+	boostCost?: number
 	/** Приглашённые, которые оплатили PRO */
 	payingReferralsCount?: number
 	/** Процент с каждой оплаты PRO другом */

@@ -1950,7 +1950,7 @@ const ProfilePage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 					loading={isBoosting}
 					onClick={handleApplyBoost}
 				>
-					Поднять за 100 баллов
+					Поднять за 50 баллов
 				</Button>
 				<p className='wk-note'>
 					Баланс: {fmtNum(user?.balance || 0)} баллов · сначала списываются подарочные.{' '}
@@ -2323,8 +2323,8 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 				<div className='wk-h3'>Как работают баллы</div>
 				<div className='space-y-3' style={{ marginTop: 10 }}>
 					<div className='wk-xs'>
-						🎁 <b>Подарочные</b> — даём за {freeMode ? '' : 'покупку PRO (+500, +1 500 или +3 000), '}приглашённых друзей (+{info?.rewardPerReferral || 10} за каждого), регистрацию и задания. Тратьте их на
-						поднятие анкеты или вакансии в ТОП: 100 баллов = 24 часа.
+						🎁 <b>Подарочные</b> — даём за {freeMode ? '' : 'покупку PRO (+500, +1 500 или +3 000), '}приглашённых друзей (+{info?.rewardPerReferral || 20} за каждого), регистрацию и задания. Тратьте их на
+						поднятие анкеты или вакансии в ТОП: 50 баллов = 24 часа.
 					</div>
 					<div className='wk-xs'>
 						💸 <b>Реферальные</b> — {freeMode ? 'начислены раньше за приглашённых друзей' : '10% с каждой оплаты PRO приглашённым другом'}. Их можно вывести на карту или кошелёк.
@@ -2332,7 +2332,7 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 				</div>
 				{!!points?.giftBalance && (
 					<Button variant='red' block style={{ marginTop: 14 }} onClick={() => navigate('/profile')}>
-						Поднять анкету за 100 баллов
+						Поднять анкету за 50 баллов
 					</Button>
 				)}
 			</Panel>
@@ -2390,11 +2390,11 @@ export const BonusesPage: React.FC<{ telegramId: number }> = ({
 
 			<Panel style={{ marginTop: 14 }}>
 				<div className='wk-h3'>
-					{freeMode ? `Пригласите друга — +${info?.rewardPerReferral || 10} баллов` : `Пригласите друга — ${rewardPercent}% с каждой его оплаты PRO`}
+					{freeMode ? `Пригласите друга — +${info?.rewardPerReferral || 20} баллов` : `Пригласите друга — ${rewardPercent}% с каждой его оплаты PRO`}
 				</div>
 				{freeMode ? (
 					<div className='wk-xs' style={{ marginTop: 4 }}>
-						Баллы придут, когда друг откроет бота по вашей ссылке и отправит номер. За 100 баллов можно поднять резюме или вакансию в топ
+						Баллы придут, когда друг откроет бота по вашей ссылке и отправит номер. За 50 баллов можно поднять резюме или вакансию в топ
 					</div>
 				) : (
 				<div className='wk-xs' style={{ marginTop: 4 }}>

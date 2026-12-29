@@ -106,7 +106,7 @@ export const ProPaymentWatcher: React.FC<{ telegramId: number }> = ({ telegramId
 						+{fmtNum(done.bonusPoints)} баллов
 					</div>
 					<div style={{ fontSize: 14, opacity: 0.8 }}>
-					Баланс обновлён. Баллы — в Профиле, раздел «Мои баллы»: ими можно поднять анкету в ТОП (100 баллов = 24
+					Баланс обновлён. Баллы — в Профиле, раздел «Мои баллы»: ими можно поднять анкету в ТОП (50 баллов = 24
 					часа)
 				</div>
 				</div>

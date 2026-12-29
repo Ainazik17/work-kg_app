@@ -1,4 +1,4 @@
-// Приглашение друзей: +баллы за каждого, со 100 баллов — поднять своё резюме или вакансию в топ
+// Приглашение друзей: +баллы за каждого, с 50 баллов — поднять своё резюме или вакансию в топ
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Briefcase, Rocket, Send, User as UserIcon } from 'lucide-react'
@@ -13,7 +13,6 @@ import {
 } from '../../store/store'
 import { Button, Panel, Sheet, SheetOption, Skeleton, haptic, plural } from '../../ui/wk'
 
-const BOOST_COST = 100
 const POINTS: [string, string, string] = ['балл', 'балла', 'баллов']
 const tg = (window as any).Telegram?.WebApp
 
@@ -29,10 +28,11 @@ const InviteCard: React.FC<{ telegramId: number; tab: 'worker' | 'employer' }> =
 
 	if (!info || !points) return <Skeleton height={190} radius={22} />
 
-	const reward = info.rewardPerReferral || 10
+	const reward = info.rewardPerReferral || 20
+	const cost = info.boostCost ?? 50
 	const balance = points.balance
-	const enough = balance >= BOOST_COST
-	const friends = Math.ceil((BOOST_COST - balance) / reward)
+	const enough = balance >= cost
+	const friends = Math.ceil((cost - balance) / reward)
 
 	const invite = async () => {
 		haptic.impact('light')
@@ -63,13 +63,13 @@ const InviteCard: React.FC<{ telegramId: number; tab: 'worker' | 'employer' }> =
 			</div>
 			<div className='wk-xs' style={{ marginTop: 6 }}>
 				{enough
-					? `Хватает, чтобы поднять резюме или вакансию в топ на 24 часа — ${BOOST_COST} баллов`
+					? `Хватает, чтобы поднять резюме или вакансию в топ на 24 часа — ${cost} баллов`
 					: `Ещё ${friends} ${plural(friends, ['друг', 'друга', 'друзей'])} — и можно поднять резюме или вакансию в топ на 24 часа`}
 			</div>
 			<div className='wk-badge__track' style={{ background: 'var(--track)' }}>
 				<div
 					className='wk-badge__fill'
-					style={{ background: 'var(--brand)', width: `${Math.min(100, (balance / BOOST_COST) * 100)}%` }}
+					style={{ background: 'var(--brand)', width: `${Math.min(100, (balance / cost) * 100)}%` }}
 				/>
 			</div>
 			<div className='flex' style={{ gap: 8, marginTop: 14 }}>
@@ -87,13 +87,14 @@ const InviteCard: React.FC<{ telegramId: number; tab: 'worker' | 'employer' }> =
 				open={open}
 				onClose={() => setOpen(false)}
 				title='Поднять в топ'
-				subtitle={`${BOOST_COST} баллов за 24 часа · у вас ${balance}`}
+				subtitle={`${cost} баллов за 24 часа · у вас ${balance}`}
 			>
 				{open && (
 					<BoostList
 						telegramId={telegramId}
 						tab={tab}
 						enough={enough}
+						cost={cost}
 						onInvite={invite}
 						onDone={() => setOpen(false)}
 					/>
@@ -107,9 +108,10 @@ const BoostList: React.FC<{
 	telegramId: number
 	tab: 'worker' | 'employer'
 	enough: boolean
+	cost: number
 	onInvite: () => void
 	onDone: () => void
-}> = ({ telegramId, tab, enough, onInvite, onDone }) => {
+}> = ({ telegramId, tab, enough, cost, onInvite, onDone }) => {
 	const navigate = useNavigate()
 	const { showToast } = useToast()
 	const { data: resumes, isLoading: l1 } = useGetUserResumesQuery(telegramId, { refetchOnMountOrArgChange: true })
@@ -165,7 +167,7 @@ const BoostList: React.FC<{
 			))}
 			{enough ? (
 				<Button variant='red' block style={{ marginTop: 14 }} disabled={!picked} loading={b1 || b2} onClick={boost}>
-					{picked ? `Поднять за ${BOOST_COST} баллов` : 'Выберите объявление'}
+					{picked ? `Поднять за ${cost} баллов` : 'Выберите объявление'}
 				</Button>
 			) : (
 				<Button variant='red' block style={{ marginTop: 14 }} onClick={onInvite}>
