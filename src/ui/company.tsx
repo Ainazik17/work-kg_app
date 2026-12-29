@@ -3,6 +3,7 @@ import React, { useState } from 'react'
 import { Star } from 'lucide-react'
 import type { Company } from '../../types'
 import { CHIP_SPHERES, COMPANY_SPHERES } from '../data/companySpheres'
+import { companyArt } from './art'
 import { Button, Chip, Cover, Logo, Sheet, cx, haptic, plural } from './wk'
 
 export const VerifiedTick: React.FC<{ size?: number }> = ({ size = 18 }) => (
@@ -79,9 +80,13 @@ export const CompanyName: React.FC<{ c: Pick<Company, 'name' | 'verified'>; size
 /** Карточка в списке «Компании» [04] */
 export const CompanyCardList: React.FC<{ c: Company; onClick: () => void }> = ({ c, onClick }) => (
 	<div className='wk-co wk-press' onClick={onClick} role='link' tabIndex={0}>
-		<Cover name={c.name} src={c.coverUrl} height={84} safeArea={false} className='wk-co__cover' />
+		<Cover name={c.name} src={c.coverUrl} art={companyArt(c)} height={84} safeArea={false} className='wk-co__cover' />
 		<div className='wk-co__body'>
-			<Logo name={c.name} src={c.logoUrl} size={50} className='wk-co__logo' />
+			{c.logoUrl && !c.coverUrl ? (
+				<Logo name={c.name} src={c.logoUrl} art={companyArt(c)} size={50} className='wk-co__logo' />
+			) : (
+				<div style={{ height: 14 }} />
+			)}
 			<div className='flex items-start justify-between gap-3'>
 				<div className='min-w-0'>
 					<div style={{ fontSize: 18, fontWeight: 600 }}>
@@ -106,7 +111,7 @@ export const CompanyCardList: React.FC<{ c: Company; onClick: () => void }> = ({
 /** Широкая карточка «Топ работодатели» на Главной [01] */
 export const CompanyCardWide: React.FC<{ c: Company; onClick: () => void }> = ({ c, onClick }) => (
 	<div className='wk-cowide wk-press' onClick={onClick} role='link' tabIndex={0}>
-		<Cover name={c.name} src={c.coverUrl} height={150} safeArea={false}>
+		<Cover name={c.name} src={c.coverUrl} art={companyArt(c)} height={150} safeArea={false}>
 			<span />
 		</Cover>
 		<div className='wk-cowide__over'>
@@ -114,7 +119,7 @@ export const CompanyCardWide: React.FC<{ c: Company; onClick: () => void }> = ({
 			{c.tagline && <span className='wk-cowide__quote wk-clamp2'>«{c.tagline}»</span>}
 		</div>
 		<div className='wk-cowide__body'>
-			<Logo name={c.name} src={c.logoUrl} size={44} />
+			{c.logoUrl && !c.coverUrl && <Logo name={c.name} src={c.logoUrl} art={companyArt(c)} size={44} />}
 			<div className='flex-1 min-w-0'>
 				<div style={{ fontSize: 16, fontWeight: 600 }}>
 					<CompanyName c={c} size={16} />
@@ -196,7 +201,7 @@ export const GigCustomerCard: React.FC<{
 	onClick: () => void
 }> = ({ c, onClick }) => (
 	<div className='wk-cowide wk-press' onClick={onClick} role='link' tabIndex={0}>
-		<Cover name={c.name} src={c.coverUrl} height={150} safeArea={false}>
+		<Cover name={c.name} src={c.coverUrl} art={companyArt(c)} height={150} safeArea={false}>
 			<span />
 		</Cover>
 		<div className='wk-cowide__over'>
@@ -210,7 +215,7 @@ export const GigCustomerCard: React.FC<{
 			</span>
 		</div>
 		<div className='wk-cowide__body'>
-			<Logo name={c.name} src={c.logoUrl} size={44} />
+			{c.logoUrl && !c.coverUrl && <Logo name={c.name} src={c.logoUrl} art={companyArt(c)} size={44} />}
 			<div className='flex-1 min-w-0'>
 				<div style={{ fontSize: 16, fontWeight: 600 }}>
 					<CompanyName c={c} size={16} />

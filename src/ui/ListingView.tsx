@@ -2,6 +2,7 @@
 // Логика (запросы, трекинг, ссылки) остаётся в страницах и приходит пропсами.
 import React from 'react'
 import { ChevronRight, Eye, MapPin, MousePointerClick, Play } from 'lucide-react'
+import { artFor } from './art'
 import { VerifiedTick } from './company'
 import { VoicePlayer } from './voice'
 import {
@@ -71,6 +72,11 @@ export const ListingView: React.FC<{
 	const coverPhoto = photo || (isJob ? company?.coverUrl : null)
 	const brandName = isJob ? company?.name || item.companyName || item.title : item.name
 
+	// Рисунок и цвет те же, что в карточке списка
+	const art = isJob ? artFor(item.title, item.companyName, item.subcategoryName, item.categoryName) : undefined
+	const artSeed = `${item.companyName || item.title}${item.title}`
+	const logoSrc = company?.logoUrl || item.companyLogoUrl
+
 	const salary = isJob
 		? item.salary
 			? String(item.salary)
@@ -116,16 +122,19 @@ export const ListingView: React.FC<{
 			className='wk-screen--flush wk-enter text-left'
 			style={primary ? { paddingBottom: 210 } : undefined}
 		>
-			<Cover name={brandName} src={coverPhoto} height={190}>
+			<Cover name={brandName} src={coverPhoto} height={190} art={art} artSeed={artSeed}>
 				<BackButton glass onClick={onBack} />
 				{coverRight && <div className='flex items-center gap-2'>{coverRight}</div>}
 			</Cover>
 
 			<div className='wk-pad'>
 				{isJob ? (
-					<Logo
+					// Баннер или рисунок уже сверху — второй раз то же самое не показываем
+					logoSrc && !coverPhoto && <Logo
 						name={brandName}
-						src={company?.logoUrl || item.companyLogoUrl}
+						src={logoSrc}
+						art={art}
+						artSeed={artSeed}
 						size={68}
 						className={company ? 'wk-overlap-logo wk-press' : 'wk-overlap-logo'}
 						style={company ? { cursor: 'pointer' } : undefined}

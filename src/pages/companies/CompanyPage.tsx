@@ -32,6 +32,7 @@ import {
 	haptic,
 	plural,
 } from '../../ui/wk'
+import { companyArt } from '../../ui/art'
 import { Rating, Stars, VerifiedTick } from '../../ui/company'
 
 const BOT = import.meta.env.VITE_BOT_USERNAME || 'Workkg_bot'
@@ -352,23 +353,29 @@ const LogoBlock: React.FC<{ c: Company; telegramId: number }> = ({ c, telegramId
 		}
 	}
 
+	// Есть баннер или логотипа нет — показываем только верх страницы, без второй картинки
+	const showLogo = !!c.logoUrl && !c.coverUrl
+
 	return (
 		<>
-			<Logo
-				name={c.name}
-				src={c.logoUrl}
-				size={76}
-				radius={22}
-				className='wk-cprof__logo'
-				style={isLoading ? { opacity: 0.5 } : undefined}
-				onClick={c.mine && !isLoading ? () => input.current?.click() : undefined}
-			/>
+			{showLogo && (
+				<Logo
+					name={c.name}
+					src={c.logoUrl}
+					art={companyArt(c)}
+					size={76}
+					radius={22}
+					className='wk-cprof__logo'
+					style={isLoading ? { opacity: 0.5 } : undefined}
+					onClick={c.mine && !isLoading ? () => input.current?.click() : undefined}
+				/>
+			)}
 			{c.mine && (
 				<>
 					<button
 						type='button'
 						className='wk-xs'
-						style={{ display: 'block', margin: '6px 0 0 20px', color: 'var(--brand)', fontWeight: 600 }}
+						style={{ display: 'block', margin: `${showLogo ? 6 : 14}px 0 0 20px`, color: 'var(--brand)', fontWeight: 600 }}
 						disabled={isLoading}
 						onClick={() => input.current?.click()}
 					>
@@ -418,7 +425,7 @@ const CoverBlock: React.FC<{
 
 	return (
 		<div style={{ position: 'relative' }}>
-			<Cover name={c.name} src={local || c.coverUrl} height={230}>
+			<Cover name={c.name} src={local || c.coverUrl} height={230} art={companyArt(c)}>
 				<BackButton glass onClick={onBack} />
 				<div className='flex items-center gap-2'>
 					{c.mine && (

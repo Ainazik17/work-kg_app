@@ -167,6 +167,7 @@ import { SeriesPromo } from './src/pages/series/SeriesPromo'
 import { SaveHeart } from './src/ui/save'
 import { useFreeMode } from './src/lib/freeMode'
 import { noTelegramText, shareListing } from './src/ui/contact'
+import { artFor } from './src/ui/art'
 
 const tg = (window as any).Telegram?.WebApp
 
@@ -639,6 +640,7 @@ export const listingCardProps = (item: any, type: 'job' | 'worker') => {
 			),
 			logoName: item.companyName || item.title,
 			logoSrc: item.companyLogoUrl || item.logo || null,
+			logoArt: artFor(item.title, item.companyName, item.subcategoryName, item.categoryName),
 			salary: item.salary ? String(item.salary) : 'Договорная',
 			// Сердечко справа, бейдж ТОП/Бесплатно — под ним
 			right: item.id ? (

@@ -1,5 +1,6 @@
 // Work KG — базовые компоненты дизайна (design/DESIGN_SPEC.md, раздел 1).
 // Только вёрстка: данные и логика остаются в страницах.
+import { artBackground, artSvg, type ArtKey } from './art'
 import React, { useEffect, useRef } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
@@ -92,15 +93,27 @@ export const yearsText = (n?: number | null) => {
 }
 
 // ---------- Logo / Avatar ----------
+/** Рисунок профессии (src/ui/art.ts) */
+export const Art: React.FC<{ k: ArtKey; className?: string }> = ({ k, className }) => (
+	<svg viewBox='0 0 48 48' className={className} aria-hidden dangerouslySetInnerHTML={{ __html: artSvg(k) }} />
+)
+
+/** Логотип; нет картинки (или не загрузилась) — рисунок art, без него — инициалы */
 export const Logo: React.FC<{
 	name?: string | null
 	size?: number
 	src?: string | null
+	art?: ArtKey
+	/** От чего зависит цвет фона рисунка; по умолчанию — от названия */
+	artSeed?: string
 	radius?: number
 	className?: string
 	style?: React.CSSProperties
 	onClick?: () => void
-}> = ({ name, size = 48, src, radius, className, style, onClick }) => (
+}> = ({ name, size = 48, src, art, artSeed, radius, className, style, onClick }) => {
+	const [broken, setBroken] = React.useState<string | null>(null)
+	const img = src && broken !== src ? src : null
+	return (
 	<div
 		onClick={onClick}
 		className={cx('wk-logo', className)}
@@ -109,13 +122,20 @@ export const Logo: React.FC<{
 			height: size,
 			fontSize: Math.round(size / 3),
 			borderRadius: radius ?? (size >= 68 ? 22 : 16),
-			background: gradientFor(name),
+			background: img ? '#F1F0EC' : art ? artBackground(artSeed ?? String(name ?? '')) : gradientFor(name),
 			...style,
 		}}
 	>
-		{src ? <img src={src} alt='' /> : initials(name)}
+		{img ? (
+			<img src={img} alt='' onError={() => setBroken(img)} />
+		) : art ? (
+			<Art k={art} className='wk-logo__art' />
+		) : (
+			initials(name)
+		)}
 	</div>
-)
+	)
+}
 
 export const Avatar: React.FC<{
 	name?: string | null
@@ -535,6 +555,16 @@ export const SheetOption: React.FC<{
 )
 
 // ---------- Cover ----------
+// Мелкие рисунки на обложке: слева %, сверху %, размер, поворот
+const COVER_PATTERN = [
+	[8, 78, 44, -18],
+	[23, 30, 34, 14],
+	[31, 92, 30, 24],
+	[70, 88, 34, -14],
+	[78, 28, 32, -20],
+	[93, 70, 48, 16],
+] as const
+
 export const Cover: React.FC<{
 	name?: string | null
 	src?: string | null
@@ -543,28 +573,44 @@ export const Cover: React.FC<{
 	/** false — обложка внутри карточки: без отступа под safe area */
 	safeArea?: boolean
 	className?: string
-}> = ({ name, src, height, children, safeArea = true, className }) => (
+	/** Нет фото — крупный рисунок вместо букв */
+	art?: ArtKey
+	artSeed?: string
+}> = ({ name, src, height, children, safeArea = true, className, art, artSeed }) => {
+	const [broken, setBroken] = React.useState<string | null>(null)
+	const img = src && broken !== src ? src : null
+	return (
 	<div
 		className={cx('wk-cover', className)}
 		style={{
 			height: safeArea ? `calc(${height}px + var(--sat, 0px))` : height,
-			background: coverGradientFor(name),
+			background: art && !img ? artBackground(artSeed ?? String(name ?? '')) : coverGradientFor(name),
 		}}
 	>
-		{src ? (
-			<img
-				className='wk-cover__img'
-				src={src}
-				alt=''
-				onError={(e) => ((e.currentTarget.style.display = 'none'))}
-			/>
+		{img ? (
+			<img className='wk-cover__img' src={img} alt='' onError={() => setBroken(img)} />
+		) : art ? (
+			<>
+				{/* Узор из того же рисунка, поверх — крупный */}
+				{COVER_PATTERN.map(([left, top, size, turn], i) => (
+					<span
+						key={i}
+						className='wk-cover__bit'
+						style={{ left: `${left}%`, top: `${top}%`, width: size, height: size, transform: `translate(-50%, -50%) rotate(${turn}deg)` }}
+					>
+						<Art k={art} />
+					</span>
+				))}
+				<Art k={art} className='wk-cover__art' />
+			</>
 		) : (
 			<span className='wk-cover__letter'>{initials(name)}</span>
 		)}
-		<div className='wk-cover__shade' />
+		{(img || !art) && <div className='wk-cover__shade' />}
 		<div className='wk-cover__bar'>{children}</div>
 	</div>
-)
+	)
+}
 
 // ---------- JobCard ----------
 export const JobCard = React.forwardRef<
@@ -574,6 +620,7 @@ export const JobCard = React.forwardRef<
 		company?: React.ReactNode
 		logoName?: string | null
 		logoSrc?: string | null
+		logoArt?: ArtKey
 		avatar?: boolean
 		salary?: React.ReactNode
 		meta?: React.ReactNode[]
@@ -583,7 +630,7 @@ export const JobCard = React.forwardRef<
 	}
 >(
 	(
-		{ title, company, logoName, logoSrc, avatar, salary, meta, badge, right, onClick },
+		{ title, company, logoName, logoSrc, logoArt, avatar, salary, meta, badge, right, onClick },
 		ref,
 	) => {
 		const parts = (meta || []).filter(
@@ -595,7 +642,7 @@ export const JobCard = React.forwardRef<
 					{avatar ? (
 						<Avatar name={logoName} src={logoSrc} size={48} />
 					) : (
-						<Logo name={logoName} src={logoSrc} size={48} />
+						<Logo name={logoName} src={logoSrc} size={48} art={logoArt} artSeed={`${logoName}${title}`} />
 					)}
 					<div className='flex-1 min-w-0'>
 						<div className='wk-job__title wk-clamp2'>{title}</div>

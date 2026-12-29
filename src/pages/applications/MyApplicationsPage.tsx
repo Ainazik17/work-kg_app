@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useToast } from '../../../App'
 import { useGetMyApplicationsQuery } from '../../store/store'
 import { Button, EmptyState, Loader, Logo, ScreenHeader, StatusPill } from '../../ui/wk'
+import { artFor } from '../../ui/art'
 import { noTelegramText, openTelegram, openWhatsApp } from '../../ui/contact'
 import { STATUS_APPLICANT, ago } from './status'
 
@@ -37,7 +38,12 @@ const MyApplicationsPage: React.FC<{ telegramId: number }> = ({ telegramId }) =>
 						return (
 							<div key={a.id} className='wk-job'>
 								<div className='wk-job__row wk-press' onClick={() => navigate(`/detail/${a.vacancyId}?type=job`)}>
-									<Logo name={a.companyName || a.vacancyTitle} size={48} />
+									<Logo
+										name={a.companyName || a.vacancyTitle}
+										size={48}
+										art={artFor(a.vacancyTitle, a.companyName)}
+										artSeed={`${a.companyName || a.vacancyTitle}${a.vacancyTitle}`}
+									/>
 									<div className='flex-1 min-w-0'>
 										<div className='wk-job__title wk-clamp2'>{a.vacancyTitle}</div>
 										<div className='wk-job__company truncate'>{a.companyName || 'Частное лицо'}</div>
