@@ -163,7 +163,7 @@ import DealsPage from './src/pages/deals/DealsPage'
 import ReviewPage from './src/pages/deals/ReviewPage'
 import NotifySettingsPage from './src/pages/me/NotifySettingsPage'
 import { SeriesListPage, SeriesPage } from './src/pages/series/SeriesPage'
-import { SeriesPromo } from './src/pages/series/SeriesPromo'
+import { HomeVideo } from './src/pages/series/SeriesPromo'
 import { SaveHeart } from './src/ui/save'
 import { useFreeMode } from './src/lib/freeMode'
 import { noTelegramText, shareListing } from './src/ui/contact'
@@ -746,8 +746,8 @@ const HomePage: React.FC<{ user: User | null }> = ({ user }: any) => {
 				<span className='wk-search__ph'>Должность или компания</span>
 			</button>
 
-			{/* Реклама сериала — видна на обеих вкладках главной */}
-			<SeriesPromo telegramId={telegramId} />
+			{/* Последнее видео из админки — видно на обеих вкладках главной */}
+			<HomeVideo telegramId={telegramId} />
 
 			<Tabs
 				className='mt-[22px]'
@@ -2680,22 +2680,27 @@ const AppContent: React.FC = () => {
 			tg.SettingsButton.hide()
 		}
 	}, [location.pathname])
-	// Логика Свайпов (Назад/Вперед)
+	// Свайп от левого края — назад. Жеста «вперёд» нет: он срабатывал при листании лент и открывал прошлую компанию
 	useEffect(() => {
 		let touchStartX = 0
 		let touchStartY = 0
+		let inRow = false
 		const edgeThreshold = 70
 		const swipeThreshold = 60
 
 		const handleTouchStart = (e: TouchEvent) => {
+			// Палец на горизонтальной ленте — это листание, а не «назад»
+			let el = e.target as HTMLElement | null
+			while (el && !(el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX))) el = el.parentElement
+			inRow = !!el && el !== document.body && el !== document.documentElement
 			touchStartX = e.touches[0].clientX
 			touchStartY = e.touches[0].clientY
 		}
 
 		const handleTouchEnd = (e: TouchEvent) => {
+			if (inRow) return
 			const touchEndX = e.changedTouches[0].clientX
 			const touchEndY = e.changedTouches[0].clientY
-			const screenWidth = window.innerWidth
 			const diffX = touchEndX - touchStartX
 			const diffY = Math.abs(touchEndY - touchStartY)
 
@@ -2709,13 +2714,6 @@ const AppContent: React.FC = () => {
 				) {
 					navigate(-1)
 				}
-			}
-			// Свайп ВЛЕВО (Вперед)
-			if (
-				touchStartX > screenWidth - edgeThreshold &&
-				diffX < -swipeThreshold
-			) {
-				navigate(1)
 			}
 		}
 

@@ -27,6 +27,7 @@ import {
 	EmployerDeals,
 	DealVacancyRow,
 	Series,
+	SeriesEpisode,
 	SocialTaskList,
 	TaskCheckResult,
 	ProPlan,
@@ -891,6 +892,11 @@ export const workKgApi = createApi({
 			query: (tid) => ({ url: '/bot/series', params: { telegramId: tid } }),
 			providesTags: ['Series', 'Subscription'],
 		}),
+		/** Последнее добавленное видео; null — видео ещё нет */
+		getLatestVideo: builder.query<SeriesEpisode | null, number>({
+			query: (tid) => ({ url: '/bot/series/latest', params: { telegramId: tid } }),
+			providesTags: ['Series', 'Subscription'],
+		}),
 		getSeries: builder.query<Series, { id: number; tid: number }>({
 			query: ({ id, tid }) => ({ url: `/bot/series/${id}`, params: { telegramId: tid } }),
 			providesTags: ['Series', 'Subscription'],
@@ -918,6 +924,7 @@ export const {
 	useGetSocialTasksQuery,
 	useCheckTaskMutation,
 	useGetSeriesListQuery,
+	useGetLatestVideoQuery,
 	useGetSeriesQuery,
 	useGetCitiesQuery,
 	useGetSpheresQuery,
