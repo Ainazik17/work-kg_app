@@ -647,16 +647,16 @@ export const workKgApi = createApi({
 		}),
 		uploadCompanyPhoto: builder.mutation<
 			Company,
-			{ tid: number; file: File; caption?: string; cover?: boolean }
+			{ tid: number; file: File; caption?: string; cover?: boolean; logo?: boolean }
 		>({
-			query: ({ tid, file, caption, cover }) => {
+			query: ({ tid, file, caption, cover, logo }) => {
 				const body = new FormData()
 				body.append('file', file)
 				if (caption) body.append('caption', caption)
 				return {
 					url: '/bot/companies/photos',
 					method: 'POST',
-					params: { telegramId: tid, cover: !!cover },
+					params: { telegramId: tid, cover: !!cover, logo: !!logo },
 					body,
 				}
 			},

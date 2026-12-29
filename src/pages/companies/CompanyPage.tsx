@@ -99,7 +99,7 @@ const CompanyPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 	return (
 		<div className='wk-screen wk-screen--flush wk-enter text-left' style={{ paddingBottom: 40 }}>
 			<CoverBlock c={c} telegramId={telegramId} onBack={() => navigate(-1)} onShare={share} />
-			<Logo name={c.name} size={76} radius={22} className='wk-cprof__logo' />
+			<LogoBlock c={c} telegramId={telegramId} />
 
 			<div className='wk-pad'>
 				{c.mine && (
@@ -333,6 +333,61 @@ const checkFile = (f: File, toast: (m: string, t?: any) => void) => {
 		return false
 	}
 	return true
+}
+
+/** Логотип 76; у своей компании — нажать, чтобы загрузить */
+const LogoBlock: React.FC<{ c: Company; telegramId: number }> = ({ c, telegramId }) => {
+	const { showToast } = useToast()
+	const input = useRef<HTMLInputElement>(null)
+	const [upload, { isLoading }] = useUploadCompanyPhotoMutation()
+
+	const onFile = async (f?: File) => {
+		if (!f || !checkFile(f, showToast)) return
+		try {
+			await upload({ tid: telegramId, file: f, logo: true }).unwrap()
+			haptic.notify('success')
+			showToast('Логотип обновлён')
+		} catch (e: any) {
+			showToast(e?.data?.message || 'Не удалось загрузить логотип', 'error')
+		}
+	}
+
+	return (
+		<>
+			<Logo
+				name={c.name}
+				src={c.logoUrl}
+				size={76}
+				radius={22}
+				className='wk-cprof__logo'
+				style={isLoading ? { opacity: 0.5 } : undefined}
+				onClick={c.mine && !isLoading ? () => input.current?.click() : undefined}
+			/>
+			{c.mine && (
+				<>
+					<button
+						type='button'
+						className='wk-xs'
+						style={{ display: 'block', margin: '6px 0 0 20px', color: 'var(--brand)', fontWeight: 600 }}
+						disabled={isLoading}
+						onClick={() => input.current?.click()}
+					>
+						{isLoading ? 'Загружаем…' : c.logoUrl ? 'Сменить логотип' : 'Добавить логотип'}
+					</button>
+					<input
+						ref={input}
+						type='file'
+						accept={TYPES.join(',')}
+						hidden
+						onChange={(e) => {
+							onFile(e.target.files?.[0])
+							e.target.value = ''
+						}}
+					/>
+				</>
+			)}
+		</>
+	)
 }
 
 /** Обложка 230 + glass-кнопки; у своей компании — «📷 Обложка» */

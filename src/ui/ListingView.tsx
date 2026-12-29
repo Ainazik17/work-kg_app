@@ -42,7 +42,7 @@ export const ListingView: React.FC<{
 	extra?: React.ReactNode
 	note?: React.ReactNode
 	/** Компания автора вакансии: ссылка «{Компания} ✓ ›» и тап по логотипу ведут в её профиль */
-	company?: { id: number; name: string; verified: boolean; coverUrl?: string | null } | null
+	company?: { id: number; name: string; verified: boolean; coverUrl?: string | null; logoUrl?: string | null } | null
 	onCompany?: () => void
 	/** Главное действие над контактами (например, «Откликнуться резюме») */
 	primary?: React.ReactNode
@@ -125,6 +125,7 @@ export const ListingView: React.FC<{
 				{isJob ? (
 					<Logo
 						name={brandName}
+						src={company?.logoUrl || item.companyLogoUrl}
 						size={68}
 						className={company ? 'wk-overlap-logo wk-press' : 'wk-overlap-logo'}
 						style={company ? { cursor: 'pointer' } : undefined}

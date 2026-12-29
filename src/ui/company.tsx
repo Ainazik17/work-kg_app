@@ -81,7 +81,7 @@ export const CompanyCardList: React.FC<{ c: Company; onClick: () => void }> = ({
 	<div className='wk-co wk-press' onClick={onClick} role='link' tabIndex={0}>
 		<Cover name={c.name} src={c.coverUrl} height={84} safeArea={false} className='wk-co__cover' />
 		<div className='wk-co__body'>
-			<Logo name={c.name} size={50} className='wk-co__logo' />
+			<Logo name={c.name} src={c.logoUrl} size={50} className='wk-co__logo' />
 			<div className='flex items-start justify-between gap-3'>
 				<div className='min-w-0'>
 					<div style={{ fontSize: 18, fontWeight: 600 }}>
@@ -114,7 +114,7 @@ export const CompanyCardWide: React.FC<{ c: Company; onClick: () => void }> = ({
 			{c.tagline && <span className='wk-cowide__quote wk-clamp2'>«{c.tagline}»</span>}
 		</div>
 		<div className='wk-cowide__body'>
-			<Logo name={c.name} size={44} />
+			<Logo name={c.name} src={c.logoUrl} size={44} />
 			<div className='flex-1 min-w-0'>
 				<div style={{ fontSize: 16, fontWeight: 600 }}>
 					<CompanyName c={c} size={16} />
@@ -192,7 +192,7 @@ export const SphereChips: React.FC<{
 
 /** «Надёжные заказчики» на «Подработке»: та же широкая карточка, счётчик — задания */
 export const GigCustomerCard: React.FC<{
-	c: { name: string; verified: boolean; coverUrl?: string | null; type: string; gigsCount: number; openGigs: unknown[]; rating?: number | null }
+	c: { name: string; verified: boolean; coverUrl?: string | null; logoUrl?: string | null; type: string; gigsCount: number; openGigs: unknown[]; rating?: number | null }
 	onClick: () => void
 }> = ({ c, onClick }) => (
 	<div className='wk-cowide wk-press' onClick={onClick} role='link' tabIndex={0}>
@@ -210,7 +210,7 @@ export const GigCustomerCard: React.FC<{
 			</span>
 		</div>
 		<div className='wk-cowide__body'>
-			<Logo name={c.name} size={44} />
+			<Logo name={c.name} src={c.logoUrl} size={44} />
 			<div className='flex-1 min-w-0'>
 				<div style={{ fontSize: 16, fontWeight: 600 }}>
 					<CompanyName c={c} size={16} />

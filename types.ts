@@ -398,6 +398,7 @@ export interface Company {
 	cityName?: string | null
 	tagline?: string | null
 	coverUrl?: string | null
+	logoUrl?: string | null
 	verified: boolean
 	rating: number | null
 	reviewsCount: number
@@ -476,6 +477,7 @@ export interface GigCustomer {
 	companyId?: number | null
 	verified: boolean
 	coverUrl?: string | null
+	logoUrl?: string | null
 	type: string
 	gigsCount: number
 	rating?: number | null

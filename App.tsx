@@ -635,7 +635,7 @@ export const listingCardProps = (item: any, type: 'job' | 'worker') => {
 				</span>
 			),
 			logoName: item.companyName || item.title,
-			logoSrc: item.logo || null,
+			logoSrc: item.companyLogoUrl || item.logo || null,
 			salary: item.salary ? String(item.salary) : 'Договорная',
 			// Сердечко справа, бейдж ТОП/Бесплатно — под ним
 			right: item.id ? (
