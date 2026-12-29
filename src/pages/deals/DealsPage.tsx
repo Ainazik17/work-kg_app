@@ -28,6 +28,7 @@ import {
 } from '../../ui/wk'
 import { Stars, VerifiedTick } from '../../ui/company'
 import { StarInput } from '../../ui/stars'
+import InviteCard from './InviteCard'
 
 const hoursLeft = (iso?: string | null) => {
 	if (!iso) return null
@@ -45,6 +46,9 @@ const DealsPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 			<p className='wk-meta' style={{ fontSize: 14, marginTop: 6 }}>
 				Один вопрос — и работа засчитана
 			</p>
+			<div style={{ marginTop: 18 }}>
+				<InviteCard telegramId={telegramId} tab={tab} />
+			</div>
 			<Tabs
 				className='mt-[18px]'
 				value={tab}

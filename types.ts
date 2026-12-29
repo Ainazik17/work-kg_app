@@ -202,7 +202,7 @@ export interface ReferralInfo {
 	referralCode?: string
 	referralLink: string
 	referralsCount: number
-	/** Устарело: за регистрацию друга больше не начисляется */
+	/** Подарочные баллы за каждого нового пользователя по ссылке */
 	rewardPerReferral: number
 	/** Приглашённые, которые оплатили PRO */
 	payingReferralsCount?: number
