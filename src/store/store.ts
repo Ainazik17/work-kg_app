@@ -42,6 +42,20 @@ import {
 const API_BASE_URL =
 	import.meta.env.VITE_API_BASE_URL || 'https://workkg.com/api'
 
+export const SEARCH_PAGE_SIZE = 20
+
+export interface SearchPageResult<T> {
+	results: T[]
+	/** Сколько всего нашлось */
+	total: number
+}
+
+const searchPages = {
+	initialPageParam: 0,
+	getNextPageParam: (last: SearchPageResult<unknown>, _all: unknown, page: number) =>
+		(page + 1) * SEARCH_PAGE_SIZE < last.total ? page + 1 : undefined,
+}
+
 export const workKgApi = createApi({
 	reducerPath: 'workKgApi',
 	baseQuery: fetchBaseQuery({
@@ -186,34 +200,30 @@ export const workKgApi = createApi({
 			}),
 			invalidatesTags: ['ProfileList'],
 		}),
-		searchVacancies: builder.query<Vacancy[], any>({
-			query: (args) => {
-				const { tid, userLatitude, userLongitude, ...filters } = args
-				const queryParams: any = { telegramId: tid }
-				if (typeof userLatitude === 'number')
-					queryParams.userLatitude = userLatitude
-				if (typeof userLongitude === 'number')
-					queryParams.userLongitude = userLongitude
-
+		// Выдача приходит страницами; просмотры и клики уже внутри объявления
+		searchVacancies: builder.infiniteQuery<SearchPageResult<Vacancy>, any, number>({
+			infiniteQueryOptions: searchPages,
+			query: ({ queryArg, pageParam }) => {
+				const { tid, userLatitude, userLongitude, ...filters } = queryArg
+				const params: any = { telegramId: tid }
+				if (typeof userLatitude === 'number') params.userLatitude = userLatitude
+				if (typeof userLongitude === 'number') params.userLongitude = userLongitude
 				return {
 					url: '/bot/search/vacancies',
 					method: 'POST',
-					body: filters,
-					params: queryParams,
+					body: { ...filters, page: pageParam, size: SEARCH_PAGE_SIZE },
+					params,
 				}
 			},
-			transformResponse: (response: { results: Vacancy[] }) =>
-				response.results,
 		}),
-		searchResumes: builder.query<Resume[], any>({
-			query: ({ tid, ...body }) => ({
+		searchResumes: builder.infiniteQuery<SearchPageResult<Resume>, any, number>({
+			infiniteQueryOptions: searchPages,
+			query: ({ queryArg: { tid, userLatitude, userLongitude, ...filters }, pageParam }) => ({
 				url: '/bot/search/resumes',
 				method: 'POST',
-				body,
+				body: { ...filters, page: pageParam, size: SEARCH_PAGE_SIZE },
 				params: { telegramId: tid },
 			}),
-			transformResponse: (response: { results: Resume[] }) =>
-				response.results,
 		}),
 		getVacancyDetail: builder.query<
 			Vacancy,
@@ -914,8 +924,8 @@ export const {
 	useGetListingCategoriesQuery,
 	useGetCategoriesQuery,
 	useGetSubcategoriesQuery,
-	useSearchVacanciesQuery,
-	useSearchResumesQuery,
+	useSearchVacanciesInfiniteQuery,
+	useSearchResumesInfiniteQuery,
 	useGetVacancyDetailQuery,
 	useGetResumeDetailQuery,
 	useCreateVacancyMutation,

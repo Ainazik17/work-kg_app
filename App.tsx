@@ -108,8 +108,8 @@ import {
 	useGetSpheresQuery,
 	useGetCategoriesQuery,
 	useGetSubcategoriesQuery,
-	useSearchVacanciesQuery,
-	useSearchResumesQuery,
+	useSearchVacanciesInfiniteQuery,
+	useSearchResumesInfiniteQuery,
 	useGetRecommendedVacanciesQuery,
 	useGetUserVacanciesQuery,
 	useGetUserResumesQuery,
@@ -1061,25 +1061,61 @@ const SearchPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 		{ skip: !categoryId },
 	)
 
+	// Ждём паузу в наборе, чтобы не искать после каждой буквы
+	const [searchText, setSearchText] = useState(query.trim())
+	useEffect(() => {
+		const t = setTimeout(() => setSearchText(query.trim()), 350)
+		return () => clearTimeout(t)
+	}, [query])
+
 	const searchArgs = {
 		tid: telegramId,
 		cityId,
 		sphereId,
 		categoryId,
 		subcategoryId,
-		query,
+		query: searchText,
 		userLatitude: loc?.lat || null,
 		userLongitude: loc?.lng || null,
 	}
 
-	const { data: jobResults = [], isFetching: isJobFetching, isError: isJobError, refetch: refetchJobs } =
-		useSearchVacanciesQuery(searchArgs, { skip: type !== 'job' })
-	const { data: workerResults = [], isFetching: isWorkerFetching, isError: isWorkerError, refetch: refetchWorkers } =
-		useSearchResumesQuery(searchArgs, { skip: type !== 'worker' })
+	const jobs = useSearchVacanciesInfiniteQuery(searchArgs, { skip: type !== 'job' })
+	const workers = useSearchResumesInfiniteQuery(searchArgs, { skip: type !== 'worker' })
+	const search = type === 'job' ? jobs : workers
+	const { hasNextPage, isFetchingNextPage, fetchNextPage } = search
 
-	const results = type === 'job' ? jobResults : workerResults
-	const loading = isJobFetching || isWorkerFetching
-	const failed = type === 'job' ? isJobError : isWorkerError
+	// currentData — чтобы при смене фильтра не показывать прошлую выдачу
+	const pages = search.currentData?.pages
+	const total = pages?.length ? pages[pages.length - 1].total : 0
+	const results = useMemo(() => {
+		// Пока листают, могло появиться новое объявление — тогда соседние страницы пересекутся
+		const seen = new Set<number>()
+		const list: any[] = []
+		for (const p of pages || [])
+			for (const item of p.results)
+				if (!seen.has(item.id)) {
+					seen.add(item.id)
+					list.push(item)
+				}
+		return list
+	}, [pages])
+	const loading = search.isFetching && !pages
+	const failed = search.isError
+
+	// Следующая страница — заранее, когда до конца списка остаётся около экрана
+	const moreRef = useRef<HTMLDivElement>(null)
+	useEffect(() => {
+		const el = moreRef.current
+		if (!el || !hasNextPage || isFetchingNextPage || failed) return
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (entries[0].isIntersecting) fetchNextPage()
+			},
+			{ rootMargin: '0px 0px 900px 0px' },
+		)
+		observer.observe(el)
+		return () => observer.disconnect()
+	}, [hasNextPage, isFetchingNextPage, failed, fetchNextPage, results.length])
 
 	useEffect(() => {
 		const params: any = { type, cityId }
@@ -1183,23 +1219,23 @@ const SearchPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 
 			<SectionHead
 				title={type === 'job' ? 'Вакансии' : 'Сотрудники'}
-				right={loading ? undefined : fmtNum(results.length)}
+				right={pages ? fmtNum(total) : undefined}
 			/>
 
-			{loading && results.length === 0 ? (
+			{loading ? (
 				<div className='wk-stack'>
 					{[0, 1, 2].map((i) => (
 						<Skeleton key={i} height={128} />
 					))}
 				</div>
-			) : failed ? (
+			) : failed && results.length === 0 ? (
 				<Panel className='text-center'>
 					<div className='wk-sub'>Не удалось загрузить. Проверьте интернет</div>
 					<Button
 						size='sm'
 						variant='ink'
 						style={{ marginTop: 12 }}
-						onClick={() => (type === 'job' ? refetchJobs() : refetchWorkers())}
+						onClick={() => search.refetch()}
 					>
 						Повторить
 					</Button>
@@ -1211,17 +1247,22 @@ const SearchPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 							key={item.id}
 							item={item}
 							type={type}
-							onClick={(stats: any) =>
+							onClick={() =>
 								navigate(`/detail/${item.id}`, {
-									state: {
-										type,
-										data: item,
-										initialStats: stats,
-									},
+									state: { type, data: item },
 								})
 							}
 						/>
 					))}
+					{failed ? (
+						<Button variant='line' block onClick={() => fetchNextPage()}>
+							Не удалось загрузить ещё — повторить
+						</Button>
+					) : hasNextPage ? (
+						<div ref={moreRef}>
+							<Skeleton height={128} />
+						</div>
+					) : null}
 				</div>
 			) : (
 				<EmptyState
@@ -1237,10 +1278,6 @@ const SearchPage: React.FC<{ telegramId: number }> = ({ telegramId }) => {
 const viewedIds = new Set<string>()
 
 const SearchResultItem = ({ item, type, onClick }: any) => {
-	const { data: stats } =
-		type === 'job'
-			? useGetVacancyStatsQuery(item.id)
-			: useGetResumeStatsQuery(item.id)
 	const [trackView] = useTrackViewMutation()
 	const impressionRef = useRef<HTMLDivElement>(null)
 
@@ -1272,16 +1309,16 @@ const SearchResultItem = ({ item, type, onClick }: any) => {
 		<JobCard
 			ref={impressionRef}
 			{...card}
-			onClick={() => onClick(stats)}
+			onClick={onClick}
 			meta={[
 				...card.meta,
 				<span className='wk-job__stats' key='v'>
 					<Eye size={14} strokeWidth={1.8} />
-					{stats?.viewsCount ?? 0}
+					{item.viewsCount ?? 0}
 				</span>,
 				<span className='wk-job__stats' key='c'>
 					<MousePointerClick size={14} strokeWidth={1.8} />
-					{stats?.contactClicksCount ?? 0}
+					{item.contactClicksCount ?? 0}
 				</span>,
 			]}
 		/>
